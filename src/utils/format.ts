@@ -142,6 +142,11 @@ export function resolveExpireTimestamp(
   return ts;
 }
 
+export function formatExpiryDate(iso: string): string | null {
+  const time = resolveExpireTimestamp(iso);
+  return time == null ? null : new Date(time).toISOString().slice(0, 10);
+}
+
 export function getExpireDaysRemaining(
   iso: string | number | null | undefined,
   now = Date.now(),

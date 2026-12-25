@@ -5,6 +5,7 @@ import {
   formatByteRateLabel,
   formatClockTime,
   formatExpireDays,
+  formatExpiryDate,
   formatTrafficRateLabel,
   formatUptimeDays,
   getExpireDaysRemaining,
@@ -92,6 +93,14 @@ describe("finite formatting", () => {
     expect(formatUptimeDays(Number.POSITIVE_INFINITY)).toEqual({ value: "—", unit: "" });
     expect(getExpireDaysRemaining("2026-06-14T12:00:00.000Z", Infinity)).toBeNull();
   });
+});
+
+it("shows the same UTC renewal date on cards, in the ledger and in server details", () => {
+  expect(formatExpiryDate("2028-01-16")).toBe("2028-01-16");
+  expect(formatExpiryDate(String(Date.UTC(2028, 0, 16) / 1000))).toBe("2028-01-16");
+  expect(formatExpiryDate("2028-01-15T19:00:00-05:00")).toBe("2028-01-16");
+  expect(formatExpiryDate("0")).toBeNull();
+  expect(formatExpiryDate("")).toBeNull();
 });
 
 describe("getExpireDaysRemaining / formatExpireDays", () => {

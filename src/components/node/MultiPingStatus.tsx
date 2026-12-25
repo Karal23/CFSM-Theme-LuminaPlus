@@ -3,9 +3,13 @@ import { clsx } from "clsx";
 import { useMetricColorsVersion } from "@/hooks/useMetricColors";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
-import type { HomepagePingDisplayLine } from "@/types/cfsm";
+import { CARRIER_LOSS_KEYS, type HomepagePingDisplayLine, type CarrierPingSnapshot } from "@/types/cfsm";
+import { CARRIER_TASK_BY_ID } from "@/services/cfsm/mappers";
+import { useLatencyWindowMs } from "@/hooks/usePublicConfig";
+import { useNodeMetrics } from "@/hooks/useNode";
 import {
   computeLatencyBaseline,
+  metricTextColor,
   resolveLatencyValueColor,
   resolveLossValueColor,
 } from "@/utils/metricTone";
@@ -146,96 +150,95 @@ const MultiPingMetricRow = memo(function MultiPingMetricRow({
   );
 });
 
-/**
- * 「曲线」模式下的一行：圆点 + 线路名 · 当前延迟 · 曲线 · 丢包，一条线路占一行（点阵模式是左右两列）。
- * 圆点、数值与曲线同色，跟着当前延迟变；丢包只显示数字。
- */
+/** The trend uses window samples. Both numbers come from the same latest report. */
 const MultiPingLineRow = memo(function MultiPingLineRow({
   uuid,
   slot,
   line,
   density,
+  live,
 }: {
   uuid: string;
   slot: number;
   line: HomepagePingDisplayLine;
-  density: MultiPingStatusDensity;
+  density: MultiPingStatusDensity | "condensed";
+  live?: CarrierPingSnapshot;
 }) {
   useLang();
-  const themeSettings = useThemeSettings();
-  const latencyBaselineMs = computeLatencyBaseline(
-    line.buckets.map((bucket) => bucket.value),
+  const settings = useThemeSettings();
+  const key = CARRIER_TASK_BY_ID.get(line.taskId)?.key;
+  const latency = key && live ? live[key] : null;
+  const loss = key && live ? live[CARRIER_LOSS_KEYS[key]] : null;
+  const timeout = latency != null && (latency < 0 || loss === 100);
+  const latencyText = latency == null ? "—" : timeout ? t("超时") : String(Math.round(latency));
+  const lossText = loss == null ? "—" : `${Number(loss.toFixed(1))}%`;
+  const latencyColor = timeout ? "var(--status-error)" : resolveLatencyValueColor(
+    latency,
+    settings.pingLatencyThresholds,
+    settings.pingLatencyColors,
+    computeLatencyBaseline(line.buckets.map(bucket => bucket.value)),
+    { colorMode: settings.pingLatencyColorMode, smartCeilingMs: settings.pingLatencySmartCeiling },
   );
-  const latencyColor = resolveLatencyValueColor(
-    line.lastValue,
-    themeSettings.pingLatencyThresholds,
-    themeSettings.pingLatencyColors,
-    latencyBaselineMs,
-    {
-      colorMode: themeSettings.pingLatencyColorMode,
-      smartCeilingMs: themeSettings.pingLatencySmartCeiling,
-    },
-  );
-  const lossColor = resolveLossValueColor(
-    line.loss,
-    themeSettings.pingLossThresholds,
-    themeSettings.pingLossColors,
-  );
-  const isLoading = line.loadState === "pending";
-  const isError = line.loadState === "error";
-  const staleError = isError && (line.lastValue != null || line.loss != null);
-  const latencyText =
-    isLoading && line.lastValue == null
-      ? "..."
-      : isError && line.lastValue == null
-        ? "!"
-        : line.lastValue == null
-          ? "—"
-          : String(Math.round(line.lastValue));
-  const lossText =
-    isLoading && line.loss == null
-      ? "..."
-      : line.loss == null
-        ? "—"
-        : `${line.loss.toFixed(1)}%`;
+  const lossColor = resolveLossValueColor(loss, settings.pingLossThresholds, settings.pingLossColors);
+  const windowLabel = line.loss == null ? "" : t("平均丢包 {loss}", { loss: `${line.loss.toFixed(1)}%` });
+  const label = t("{name} · 延迟 {latency} · 丢包 {loss}", {
+    name: line.taskName,
+    latency: timeout || latency == null ? latencyText : `${latencyText} ms`,
+    loss: lossText,
+  });
+
+  if (density === "condensed") {
+    return (
+      <span className="probe-reading" title={label}>
+        <span>{line.taskName}</span>
+        <strong style={{ color: metricTextColor(latencyColor) }}>
+          {latencyText}{latency != null && !timeout && <small> ms</small>}
+        </strong>
+        <span style={{ color: loss ? metricTextColor(lossColor) : "var(--text-secondary)" }}>
+          <span className="sr-only">{t("当前丢包")}</span>{lossText}
+        </span>
+      </span>
+    );
+  }
+
   return (
-    <div
-      className="multi-ping-line-row"
-      data-load-state={line.loadState ?? "ready"}
-      title={`${t("{name} · 延迟 {latency} · 丢包 {loss}", {
-        name: line.taskName,
-        latency: line.lastValue == null ? latencyText : `${latencyText}ms`,
-        loss: lossText,
-      })}${staleError ? t(" · 刷新失败，显示上次数据") : ""}`}
-    >
-      <span
-        className="multi-ping-line-dot"
-        style={{ background: line.lastValue == null ? "var(--text-tertiary)" : latencyColor }}
-        aria-hidden
-      />
+    <div className="multi-ping-line-row" data-load-state={line.loadState ?? "ready"}
+      title={[label, windowLabel].filter(Boolean).join(" · ")}>
       <PingLineSwitcher uuid={uuid} slot={slot} taskName={line.taskName} />
-      <strong
-        className="multi-ping-value multi-ping-line-value tabular"
-        style={{ color: line.lastValue == null ? "var(--text-tertiary)" : latencyColor }}
-      >
-        {latencyText}
-        {line.lastValue != null && <small>ms</small>}
-      </strong>
       <PingSparklineChart
         className="multi-ping-line-chart"
         buckets={line.buckets}
-        value={line.lastValue}
-        height={density === "compact" ? 16 : 20}
+        value={latency}
+        height={density === "compact" ? 21 : 26}
       />
+      <strong className="multi-ping-line-value tabular" data-timeout={timeout}
+        style={{ color: latency == null ? "var(--text-secondary)" : metricTextColor(latencyColor) }}>
+        {latencyText}
+        {latency != null && !timeout && <small>ms</small>}
+      </strong>
       <span className="multi-ping-line-loss tabular">
-        <span>{t("丢包")}</span>
-        <strong style={{ color: line.loss == null ? "var(--text-tertiary)" : lossColor }}>
-          {lossText}
-        </strong>
+        <span className="sr-only">{t("当前丢包")}</span>
+        <strong style={{ color: loss ? metricTextColor(lossColor) : "var(--text-secondary)" }}>{lossText}</strong>
       </span>
+      <span className="sr-only">{windowLabel}</span>
     </div>
   );
 });
+
+// Mini cards and linked table rows share the same readings without nested buttons.
+export function ProbeReadings({ uuid, lines, live }: {
+  uuid: string;
+  lines: HomepagePingDisplayLine[];
+  live?: CarrierPingSnapshot;
+}) {
+  return (
+    <span className="probe-readings tabular">
+      {lines.map((line, slot) => (
+        <MultiPingLineRow key={slot} uuid={uuid} slot={slot} density="condensed" line={line} live={live} />
+      ))}
+    </span>
+  );
+}
 
 const MultiPingMetricColumn = memo(function MultiPingMetricColumn({
   uuid,
@@ -289,6 +292,8 @@ export const MultiPingStatus = memo(function MultiPingStatus({
   const colorsVersion = useMetricColorsVersion();
   const themeSettings = useThemeSettings();
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
+  const windowMs = useLatencyWindowMs();
+  const metrics = useNodeMetrics(uuid, themeSettings.homepagePingStyle === "line");
 
   if (themeSettings.homepagePingStyle === "line") {
     return (
@@ -298,9 +303,23 @@ export const MultiPingStatus = memo(function MultiPingStatus({
         role="group"
         aria-label={t("各线路延迟与丢包")}
       >
+        <div className="route-head" aria-hidden>
+          <span>{t("探测目标")}</span>
+          <span>
+            {windowMs ? (
+              <>
+                <span className="route-window-long">{t("近 {n} 小时", { n: windowMs / 3600000 })}</span>
+                <span className="route-window-short">{windowMs / 3600000} h</span>
+              </>
+            ) : t("趋势")}
+          </span>
+          <span>{t("延迟")}</span>
+          <span>{t("丢包")}</span>
+        </div>
         {lines.map((line, slot) => (
           // 与点阵模式一样按行号当 key，换线路后还是同一行（见 MultiPingMetricColumn）。
-          <MultiPingLineRow key={slot} uuid={uuid} slot={slot} line={line} density={density} />
+          <MultiPingLineRow key={slot} uuid={uuid} slot={slot} line={line} density={density}
+            live={metrics?.online ? metrics.ping : undefined} />
         ))}
       </div>
     );

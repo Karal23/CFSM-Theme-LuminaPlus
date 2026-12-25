@@ -1551,6 +1551,10 @@ export function getNodeMetaSnapshot(uuid: string): NodeInfo | undefined {
   return state.metaByUuid[uuid];
 }
 
+export function getFleetMetricsSnapshot(): Readonly<Record<string, NodeMetrics>> {
+  return state.metricsByUuid;
+}
+
 export function getNodeMetricsSnapshot(uuid: string): NodeMetrics | undefined {
   return state.metricsByUuid[uuid];
 }

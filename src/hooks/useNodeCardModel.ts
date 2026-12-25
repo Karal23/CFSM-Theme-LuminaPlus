@@ -42,7 +42,6 @@ import {
 
 interface NodeCardModelOptions {
   pingBucketCount?: number;
-  includeMultiPing?: boolean;
 }
 
 export function shouldRenderHomepagePingBars(
@@ -54,10 +53,7 @@ export function shouldRenderHomepagePingBars(
 
 export function useNodeCardModel(
   uuid: string,
-  {
-    pingBucketCount,
-    includeMultiPing = false,
-  }: NodeCardModelOptions = {},
+  { pingBucketCount }: NodeCardModelOptions = {},
 ) {
   // 下面几处 useMemo 里有按界面语言生成的文案（线路名、到期、Ping 空态），切语言要重算。
   const lang = useLang();
@@ -81,7 +77,6 @@ export function useNodeCardModel(
   // 免得画出三条空线（口径见 useShowThreeNetDetails）。
   const showThreeNetDetails = useShowThreeNetDetails();
   const multiPingActive =
-    includeMultiPing &&
     showThreeNetDetails &&
     enableHomepageMultiPing &&
     // 条数不再写死三条：选 1~8 条都算开着，选 0 条才回退单线路。
@@ -145,11 +140,7 @@ export function useNodeCardModel(
   // 和 useNodePingOverviewLines 取数用的是同一份。
   const nodeMultiPingTaskIds = useNodeMultiPingTaskIds(uuid);
   const homepagePingLines = useMemo<HomepagePingDisplayLine[]>(() => {
-    if (
-      !multiPingActive
-    ) {
-      return [];
-    }
+    if (!multiPingActive) return [];
     return nodeMultiPingTaskIds.map((taskId) => {
       const loaded = realPingLines.find((line) => line.taskId === taskId);
       const line: HomepagePingLine =
@@ -193,7 +184,7 @@ export function useNodeCardModel(
   const metaModel = useMemo(() => {
     if (!meta) return null;
     const tags = parseTags(meta.tags);
-    const group = showCardGroup ? meta.group : undefined;
+    const group = showCardGroup && meta.group !== "Default" ? meta.group : undefined;
     const subtitleParts = [group, meta.public_remark]
       .map((part) => part?.trim())
       .filter((part): part is string => Boolean(part));

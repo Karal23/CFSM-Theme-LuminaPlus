@@ -1,5 +1,5 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { BillingLine, ResourceDetails } from "./CardDetails";
 import { Link } from "react-router-dom";
 import {
   Cpu,
@@ -12,8 +12,7 @@ import {
   ArrowUpFromLine,
   Clock3,
   Unplug,
-  Calendar,
-  CircleDollarSign,
+  ChevronRight,
   Database,
   Network,
 } from "lucide-react";
@@ -23,6 +22,7 @@ import { useMetricColorsVersion, useOverriddenMetricColors, type MetricColorKey 
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { formatBytes, formatBytesParts } from "@/utils/format";
 import {
+  metricTextColor,
   resolveThresholdColor,
   resolveTrafficQuotaColor,
   speedRateColor,
@@ -40,7 +40,6 @@ import { CanvasStrip, mixSrgbTowardWhite, safeCanvasColor } from "./CanvasStrip"
 import {
   buildNodeVitals,
   formatCompactUptimeParts,
-  joinTagTitle,
   nodeDetailLinkLabels,
   pingEmptyLabels,
   shortOsPillLabel,
@@ -56,7 +55,6 @@ import type { ByteRateDisplay } from "@/utils/format";
 import { t, useLang } from "@/i18n";
 
 type NodeCardNode = NodeInfo & NodeMetrics;
-type DisplayStat = { value: string; unit: string };
 type DisplayTag = { label: string; color: string };
 
 export const NodeCard = memo(function NodeCard({
@@ -71,7 +69,7 @@ export const NodeCard = memo(function NodeCard({
   const overriddenColors = useOverriddenMetricColors();
   const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
   const themeSettings = useThemeSettings();
-  const model = useNodeCardModel(uuid, { includeMultiPing: true });
+  const model = useNodeCardModel(uuid);
 
   const trafficFraction = model.node ? model.traffic.fraction : 0;
   // 按阈值档位分桶：apple 模式下同档位内的微幅波动不重建 quotaColor 对象，保持 memo(NodeTrafficQuota) 生效。
@@ -112,7 +110,7 @@ export const NodeCard = memo(function NodeCard({
     ping,
     pingBuckets,
     homepagePingLines,
-    footerTags,
+    compactFooterTags: footerTags,
     subtitle,
     expire,
     expireColor,
@@ -145,56 +143,11 @@ export const NodeCard = memo(function NodeCard({
       <div className="server-card-content">
         <NodeCardHeader
           node={node}
-          subtitle={subtitle}
           osName={osName}
           uptime={headerUptime}
         />
 
         <div className="server-card-stack">
-          <NodeMetricSection
-            node={node}
-            loadFraction={loadFraction}
-            redrawKey={redrawKey}
-            overriddenColors={overriddenColors}
-          />
-
-          <NodeTrafficSection
-            node={node}
-            upRate={upRate}
-            downRate={downRate}
-            trafficTrend={trafficTrend}
-            isOnline={isOnline}
-            redrawKey={redrawKey}
-          />
-
-          <NodeTrafficQuota
-            litCount={trafficQuotaLitCount(traffic.fraction)}
-            remainingLabel={traffic.remainingLabel}
-            usedValue={traffic.usedValue}
-            usedUnit={traffic.usedUnit}
-            limitLabel={traffic.limitLabel}
-            usedAlertColor={traffic.fraction >= 0.8 ? resolveThresholdColor(traffic.fraction) : undefined}
-            typeLabel={traffic.typeLabel}
-            quotaColor={quotaColor}
-          />
-
-          {showConnections && (
-            <div className="card-metric-section server-card-meta-grid">
-              <FooterStat
-                icon={<Network size={13} strokeWidth={2} />}
-                label={t("TCP 连接")}
-                value={node.connectionsTcp.toLocaleString()}
-                color="var(--text-primary)"
-              />
-              <FooterStat
-                icon={<Network size={13} strokeWidth={2} />}
-                label={t("UDP 连接")}
-                value={node.connectionsUdp.toLocaleString()}
-                color="var(--text-primary)"
-              />
-            </div>
-          )}
-
           {homepagePingLines.length > 0 ? (
             <MultiPingStatus
               uuid={uuid}
@@ -215,14 +168,60 @@ export const NodeCard = memo(function NodeCard({
               lossColor={lossColor}
             />
           )}
-        </div>
 
-        <NodeCardFooter
-          expire={expire}
-          expireColor={expireColor}
-          footerTags={footerTags}
-          renewalPrice={renewalPrice}
-        />
+          <NodeTrafficQuota
+            litCount={trafficQuotaLitCount(traffic.fraction)}
+            remainingLabel={traffic.remainingLabel}
+            usedValue={traffic.usedValue}
+            usedUnit={traffic.usedUnit}
+            limitLabel={traffic.limitLabel}
+            usedAlertColor={traffic.fraction >= 0.8 ? metricTextColor(resolveThresholdColor(traffic.fraction)) : undefined}
+            typeLabel={traffic.typeLabel}
+            quotaColor={quotaColor}
+          />
+
+          <BillingLine expiry={node.expired_at} expire={expire} color={expireColor} price={renewalPrice} />
+          <ResourceDetails node={node}>
+            <div className="server-tags">
+              {subtitle && <span>{subtitle}</span>}
+              <IpStackBadges ipv4={node.ipv4} ipv6={node.ipv6} />
+              {footerTags.map((tag, i) => <FooterTagChip key={i} tag={tag} />)}
+            </div>
+            <NodeMetricSection
+              node={node}
+              loadFraction={loadFraction}
+              redrawKey={redrawKey}
+              overriddenColors={overriddenColors}
+            />
+
+            <NodeTrafficSection
+              node={node}
+              upRate={upRate}
+              downRate={downRate}
+              trafficTrend={trafficTrend}
+              isOnline={isOnline}
+              redrawKey={redrawKey}
+            />
+
+            {showConnections && (
+              <div className="card-metric-section server-card-meta-grid">
+                <FooterStat
+                  icon={<Network size={13} strokeWidth={2} />}
+                  label={t("TCP 连接")}
+                  value={node.connectionsTcp.toLocaleString()}
+                  color="var(--text-primary)"
+                />
+                <FooterStat
+                  icon={<Network size={13} strokeWidth={2} />}
+                  label={t("UDP 连接")}
+                  value={node.connectionsUdp.toLocaleString()}
+                  color="var(--text-primary)"
+                />
+              </div>
+            )}
+
+          </ResourceDetails>
+        </div>
       </div>
     </article>
   );
@@ -230,12 +229,10 @@ export const NodeCard = memo(function NodeCard({
 
 function NodeCardHeader({
   node,
-  subtitle,
   osName,
   uptime,
 }: {
   node: NodeCardNode;
-  subtitle: string;
   osName: string;
   uptime?: { label: string; value: string; unit: string; full: string } | null;
 }) {
@@ -254,24 +251,12 @@ function NodeCardHeader({
             {node.name}
           </Link>
         </div>
-        {(subtitle || node.ipv4 || node.ipv6) && (
-          <div className="server-card-subtitle-row">
-            {subtitle && (
-              <span className="server-card-subtitle" title={subtitle}>
-                {subtitle}
-              </span>
-            )}
-            <IpStackBadges ipv4={node.ipv4} ipv6={node.ipv6} />
-          </div>
-        )}
       </div>
       <div className="server-card-actions">
-        {uptime && (
-          <span className="server-card-uptime-pill tabular" title={uptime.full}>
-            {uptime.value}
-            {uptime.unit}
-          </span>
-        )}
+        <span className="server-card-uptime-pill tabular" title={uptime?.full}>
+          {node.online === false ? t("离线") : node.online ? t("在线") : t("未知")}
+          {uptime && <> {uptime.value}{uptime.unit}</>}
+        </span>
         {/* 方案 C：22px 圆角胶囊徽标，无独立方形悬停框（整张卡片可点进详情）。 */}
         <span
           className={clsx("server-card-os-pill", !osPillLabel && "is-icon-only")}
@@ -282,6 +267,7 @@ function NodeCardHeader({
           <OsLogo value={node.os} size={13} />
           {osPillLabel && <span className="server-card-os-name">{osPillLabel}</span>}
         </span>
+        <ChevronRight className="node-disclosure" size={17} aria-hidden />
       </div>
     </header>
   );
@@ -644,151 +630,6 @@ function FooterTagChip({ tag }: { tag: DisplayTag }) {
     >
       {tag.label}
     </span>
-  );
-}
-
-function FooterPriceChip({ renewalPrice, titled }: { renewalPrice: string; titled?: boolean }) {
-  return (
-    <span
-      className="dstatus-price-chip"
-      title={titled ? t("续费价格 {price}", { price: renewalPrice }) : undefined}
-    >
-      <CircleDollarSign size={12} strokeWidth={2.2} />
-      {renewalPrice}
-    </span>
-  );
-}
-
-/**
- * 页脚标签行「能放下几个标签」的测量，所有大卡共用一个 ResizeObserver。
- *
- * 以前每张卡在 useLayoutEffect 里同步读 offsetWidth：卡片设了 content-visibility:auto，屏幕外的
- * 卡片本来不排版，这一读就逼浏览器把它们全排一遍 —— 首屏几十张卡时这是加载最慢的一步。
- * ResizeObserver 对被跳过渲染的元素不回调，等卡片滚到可见附近、真正排版之后才来；回调发生在排版
- * 之后、绘制之前，读尺寸不会再触发重排。同一批回调里先把所有卡都量完，再用一次 flushSync 统一提交，
- * 首帧画出来的就是排好的标签，也不会每提交一张卡、下一张读尺寸时又重排一次。
- */
-type FooterFit = () => void;
-const footerFits = new Map<Element, FooterFit>();
-let footerObserver: ResizeObserver | null = null;
-let footerFontsHooked = false;
-
-function observeFooterRow(row: Element, fit: FooterFit) {
-  if (typeof ResizeObserver === "undefined") {
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }
-  footerObserver ??= new ResizeObserver((entries) => {
-    const fits = entries
-      .map((entry) => footerFits.get(entry.target))
-      .filter((item): item is FooterFit => Boolean(item));
-    if (fits.length > 0) flushSync(() => fits.forEach((item) => item()));
-  });
-  if (!footerFontsHooked) {
-    footerFontsHooked = true;
-    // 字体换上后标签变宽，行宽却没变、观察器不会回调：重新观察一遍，已渲染的卡会立刻再量一次。
-    void document.fonts?.ready.then(() => {
-      for (const element of footerFits.keys()) {
-        footerObserver?.unobserve(element);
-        footerObserver?.observe(element);
-      }
-    });
-  }
-  footerFits.set(row, fit);
-  footerObserver.observe(row);
-  return () => {
-    footerFits.delete(row);
-    footerObserver?.unobserve(row);
-  };
-}
-
-function NodeCardFooter({
-  expire,
-  expireColor,
-  footerTags,
-  renewalPrice,
-}: {
-  expire: DisplayStat;
-  expireColor: string;
-  footerTags: DisplayTag[];
-  renewalPrice: string | null;
-}) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const [visibleTagCount, setVisibleTagCount] = useState(footerTags.length);
-  const visibleTags = footerTags.slice(0, visibleTagCount);
-  // 完整 tag 列表挂在这一行的 tooltip 上;chip 不带自己的 title,hover 会穿透到行上 ——
-  // fit 阶段丢掉的 tag 就靠这个保持可见,不用显示"+N"角标。
-  const tagTitle = joinTagTitle(footerTags);
-
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    const measure = measureRef.current;
-    if (!row || !measure) return;
-
-    // chip 间距是个固定的 CSS token，第一次量的时候读一次就够（读计算样式同样会触发排版，不在这里读）。
-    let gap: number | null = null;
-
-    const updateVisibleTags = () => {
-      if (gap === null) {
-        const styles = window.getComputedStyle(measure);
-        gap = Number.parseFloat(styles.columnGap || styles.gap || "0") || 0;
-      }
-      const availableWidth = row.clientWidth;
-      const children = Array.from(measure.children) as HTMLElement[];
-      const tagWidths = children.slice(0, footerTags.length).map((child) => child.offsetWidth);
-      const priceWidth = renewalPrice ? (children[footerTags.length]?.offsetWidth ?? 0) : 0;
-
-      let usedWidth = renewalPrice ? priceWidth : 0;
-      let nextVisibleCount = 0;
-
-      for (const width of tagWidths) {
-        const nextWidth = usedWidth + (usedWidth > 0 ? gap : 0) + width;
-        if (nextWidth > availableWidth) break;
-        usedWidth = nextWidth;
-        nextVisibleCount += 1;
-      }
-
-      // 绝不塌成空行:就算第一个 tag 比价格 chip 之后剩的空间还宽,也照样显示,交给 CSS 省略号截断。
-      if (nextVisibleCount === 0 && tagWidths.length > 0) nextVisibleCount = 1;
-
-      setVisibleTagCount((current) =>
-        current === nextVisibleCount ? current : nextVisibleCount,
-      );
-    };
-
-    return observeFooterRow(row, updateVisibleTags);
-  }, [footerTags, renewalPrice]);
-
-  return (
-    <div className="server-card-footer">
-      <div className="server-card-meta-single">
-        <FooterStat
-          icon={<Calendar size={13} strokeWidth={2} />}
-          label={t("到期")}
-          value={expire.value}
-          unit={expire.unit}
-          color={expireColor}
-        />
-      </div>
-      {(footerTags.length > 0 || renewalPrice) && (
-        <>
-          <div className="dstatus-tags-row" ref={rowRef} title={footerTags.length > 0 ? tagTitle : undefined}>
-            {visibleTags.map((tag, index) => (
-              <FooterTagChip key={`${tag.label}-${index}`} tag={tag} />
-            ))}
-            {renewalPrice && <FooterPriceChip renewalPrice={renewalPrice} titled />}
-          </div>
-          <div className="dstatus-tags-row dstatus-tags-measure" ref={measureRef} aria-hidden>
-            {footerTags.map((tag, index) => (
-              <FooterTagChip key={`${tag.label}-${index}`} tag={tag} />
-            ))}
-            {renewalPrice && <FooterPriceChip renewalPrice={renewalPrice} />}
-          </div>
-        </>
-      )}
-    </div>
   );
 }
 

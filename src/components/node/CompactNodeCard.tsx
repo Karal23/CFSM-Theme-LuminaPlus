@@ -6,15 +6,13 @@ import {
   ArrowDownToLine,
   ArrowUp,
   ArrowUpFromLine,
-  Calendar,
-  CircleDollarSign,
+  ChevronRight,
   Clock3,
   Cpu,
   Database,
   Gauge,
   HardDrive,
   MemoryStick,
-  RefreshCw,
   Unplug,
 } from "lucide-react";
 import { clsx } from "clsx";
@@ -24,9 +22,10 @@ import { useNodeCardModel } from "@/hooks/useNodeCardModel";
 import { useOverriddenMetricColors, type MetricColorKey } from "@/hooks/useMetricColors";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { formatBytes, formatBytesParts } from "@/utils/format";
-import { splitRenewalPriceParts } from "@/utils/billing";
+import { BillingLine, ResourceDetails } from "./CardDetails";
 import {
   buildTrafficHeatSpectrum,
+  metricTextColor,
   resolveThresholdColor,
   resolveTrafficQuotaColor,
   speedRateColorFromBytes,
@@ -42,7 +41,6 @@ import { MultiPingStatus } from "./MultiPingStatus";
 import {
   buildNodeVitals,
   formatCompactBillingCycle,
-  formatCompactExpireParts,
   formatCompactPercent,
   formatCompactUptimeParts,
   joinTagTitle,
@@ -70,7 +68,6 @@ const HEALTH_BAR_COUNT = 18;
 
 type CompactNode = NodeInfo & NodeMetrics;
 type CompactTag = { label: string; color: string };
-type CompactExpire = { value: string; unit: string };
 
 function clamp01(value: number) {
   if (!Number.isFinite(value)) return 0;
@@ -394,12 +391,10 @@ function CompactNodeHeader({
         </div>
       </div>
       <div className="compact-node-actions">
-        {uptime && (
-          <span className="compact-node-uptime-pill tabular" title={uptime.full}>
-            {uptime.value}
-            {uptime.unit}
-          </span>
-        )}
+        <span className="compact-node-uptime-pill tabular" title={uptime?.full}>
+          {node.online === false ? t("离线") : node.online ? t("在线") : t("未知")}
+          {uptime && <> {uptime.value}{uptime.unit}</>}
+        </span>
         {/* 方案 C：与在线天数同高同圆角的 22px 胶囊徽标，无独立方形悬停框（整张卡片可点进详情）。 */}
         <span
           className={clsx("compact-node-os-pill", !osPillLabel && "is-icon-only")}
@@ -410,6 +405,7 @@ function CompactNodeHeader({
           <OsLogo value={node.os} size={13} />
           {osPillLabel && <span className="compact-node-os-name">{osPillLabel}</span>}
         </span>
+        <ChevronRight className="node-disclosure" size={17} aria-hidden />
       </div>
     </header>
   );
@@ -513,33 +509,19 @@ function CompactNodeInfoStrip({
   upRate,
   downRate,
   showTrafficTotal,
-  showBilling,
   showConnections,
-  expire,
-  expireColor,
-  renewalPrice,
-  isPriceVisible = true,
 }: {
   node: CompactNode;
   trafficTrend: { up: TrafficTrendSample[]; down: TrafficTrendSample[] };
   upRate: ByteRateDisplay;
   downRate: ByteRateDisplay;
   showTrafficTotal: boolean;
-  showBilling: boolean;
   showConnections: boolean;
-  expire: CompactExpire;
-  expireColor: string;
-  renewalPrice: string | null;
-  isPriceVisible?: boolean;
 }) {
   const infoTileCount =
-    1 + (showTrafficTotal ? 1 : 0) + (showBilling ? 1 : 0) + (showConnections ? 1 : 0);
+    1 + (showTrafficTotal ? 1 : 0) + (showConnections ? 1 : 0);
   const upTotal = formatBytesParts(node.trafficUpMonthly);
   const downTotal = formatBytesParts(node.trafficDownMonthly);
-  const expireParts = formatCompactExpireParts(expire);
-  const priceText = renewalPrice || (node.price === 0 || node.price === -1 ? t("免费") : "—");
-  const priceParts = splitRenewalPriceParts(priceText);
-
   return (
     <div
       className="compact-node-info-strip"
@@ -596,39 +578,6 @@ function CompactNodeInfoStrip({
           />
         </CompactInfoTile>
       )}
-      {showBilling && (
-        <CompactInfoTile
-          label={t("费用到期")}
-          eyebrow={t("账单")}
-          color="var(--text-tertiary)"
-        >
-          <CompactInfoRow
-            icon={<Calendar size={11} strokeWidth={2.1} />}
-            prefix={expireParts.prefix}
-            value={expireParts.value}
-            unit={expireParts.unit}
-            tightUnit
-            valueColor={expireColor}
-          />
-          {isPriceVisible ? (
-            <CompactInfoRow
-              icon={<CircleDollarSign size={11} strokeWidth={2.2} />}
-              // 官方数据规范：0 或 -1 为免费，空白表示未设置（未设置时显示破折号或留空）。
-              value={priceParts.value}
-              unit={priceParts.unit}
-              tightUnit
-              valueColor={renewalPrice || node.price === 0 || node.price === -1 ? undefined : "var(--text-tertiary)"}
-            />
-          ) : (
-            <CompactInfoRow
-              icon={<RefreshCw size={11} strokeWidth={2.2} />}
-              // 当价格不可见时（未向访客公开或管理员临时隐藏），第二行显示极简付费周期（如 年付/月付）
-              value={formatCompactBillingCycle(node.billing_cycle, node.price)}
-              valueColor="var(--text-tertiary)"
-            />
-          )}
-        </CompactInfoTile>
-      )}
       {showConnections && (
         <CompactInfoTile
           label={t("连接数")}
@@ -669,7 +618,7 @@ function CompactTrafficBar({
       ? Math.max(clamp01(traffic.fraction), TRAFFIC_SLIVER_RATIO / 18)
       : 0;
   const usedAlertColor =
-    traffic.fraction >= 0.8 ? resolveThresholdColor(traffic.fraction) : undefined;
+    traffic.fraction >= 0.8 ? metricTextColor(resolveThresholdColor(traffic.fraction)) : undefined;
   const style = {
     "--compact-gauge-color": trafficIconColor ?? traffic.color,
     "--compact-gauge-fill": `${fillFraction * 100}%`,
@@ -803,7 +752,6 @@ export const CompactNodeCard = memo(function CompactNodeCard({
   const overriddenColors = useOverriddenMetricColors();
   const model = useNodeCardModel(uuid, {
     pingBucketCount: HEALTH_BAR_COUNT,
-    includeMultiPing: true,
   });
   const themeSettings = useThemeSettings();
   const detailClick = useNodeDetailClick(uuid);
@@ -874,28 +822,7 @@ export const CompactNodeCard = memo(function CompactNodeCard({
           osName={osName}
           uptime={uptimeParts}
         />
-        <CompactNodeChips subtitle={subtitle} tags={footerTags} ipv4={node.ipv4} ipv6={node.ipv6} />
       </div>
-      <CompactNodeVitals node={node} loadFraction={loadFraction} overriddenColors={overriddenColors} />
-      <CompactNodeInfoStrip
-        node={node}
-        trafficTrend={trafficTrend}
-        upRate={upRate}
-        downRate={downRate}
-        showTrafficTotal={showTrafficTotal}
-        showBilling={showBilling}
-        showConnections={showConnections}
-        expire={expire}
-        expireColor={expireColor}
-        renewalPrice={renewalPrice}
-        isPriceVisible={isPriceVisible}
-      />
-      <CompactTrafficBar
-        traffic={traffic}
-        uptime={null}
-        trafficHeatSpectrum={trafficHeatSpectrum}
-        trafficIconColor={trafficIconColor}
-      />
       {homepagePingLines.length > 0 ? (
         <MultiPingStatus
           uuid={uuid}
@@ -914,6 +841,28 @@ export const CompactNodeCard = memo(function CompactNodeCard({
           pingError={pingError}
         />
       )}
+      <CompactTrafficBar
+        traffic={traffic}
+        uptime={null}
+        trafficHeatSpectrum={trafficHeatSpectrum}
+        trafficIconColor={trafficIconColor}
+      />
+      {showBilling && (
+        <BillingLine expiry={node.expired_at} expire={expire} color={expireColor}
+          price={isPriceVisible ? renewalPrice : formatCompactBillingCycle(node.billing_cycle, node.price)} />
+      )}
+      <ResourceDetails node={node}>
+        <CompactNodeChips subtitle={subtitle} tags={footerTags} ipv4={node.ipv4} ipv6={node.ipv6} />
+        <CompactNodeVitals node={node} loadFraction={loadFraction} overriddenColors={overriddenColors} />
+        <CompactNodeInfoStrip
+          node={node}
+          trafficTrend={trafficTrend}
+          upRate={upRate}
+          downRate={downRate}
+          showTrafficTotal={showTrafficTotal}
+          showConnections={showConnections}
+        />
+      </ResourceDetails>
     </article>
   );
 });

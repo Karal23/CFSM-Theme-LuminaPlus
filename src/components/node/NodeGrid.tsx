@@ -11,7 +11,6 @@ import {
   Layers,
   Network,
   Pencil,
-  Sparkles,
   Timer,
   X,
 } from "lucide-react";
@@ -72,12 +71,12 @@ import { RegionTabs } from "./RegionTabs";
 import { RenewalReminder } from "./RenewalReminder";
 import type { NodeViewMode, ClusterOverviewMode, MatrixBootEffect } from "@/utils/themeSettings";
 import { getRenewalReminders, type RenewalReminderSource } from "@/utils/renewalReminder";
-import { DiaTextReveal } from "@/components/ui/DiaTextReveal";
+import { FleetOverview } from "./FleetOverview";
 import { t, useLang } from "@/i18n";
 
 // 卡片视图网格密度；列表档由独立组件布局。
 const GRID_LAYOUT: Record<NodeViewMode, { className: string; minColumnWidth: number }> = {
-  large: { className: "grid gap-4 xl:gap-5", minColumnWidth: 360 },
+  large: { className: "grid gap-4 xl:gap-5", minColumnWidth: 344 },
   compact: { className: "grid gap-3 xl:gap-4", minColumnWidth: 340 },
   mini: { className: "grid gap-3 xl:gap-3.5", minColumnWidth: 260 },
   // 占位以满足 Record 穷尽。
@@ -143,81 +142,6 @@ function HomeBrand({ siteName }: { siteName: string }) {
       </h1>
     </header>
   );
-}
-
-function getTimeGreetingInfo(
-  totalNodes: number,
-  onlineNodes: number,
-  offlineNodes: number,
-  renewalCount: number,
-): { greeting: string; subtitle: string } {
-  const hour = new Date().getHours();
-  let greeting = t("早上好");
-  if (hour >= 0 && hour < 5) greeting = t("夜深了");
-  else if (hour >= 5 && hour < 11) greeting = t("早上好");
-  else if (hour >= 11 && hour < 13) greeting = t("中午好");
-  else if (hour >= 13 && hour < 18) greeting = t("下午好");
-  else greeting = t("晚上好");
-
-  // 1. 存在离线异常时，精准贴合实际情况告警提示
-  if (totalNodes > 0 && offlineNodes > 0) {
-    if (onlineNodes === 0) {
-      return {
-        greeting,
-        subtitle: t("您的服务器已全部离线，请及时排查网络与连接状态。"),
-      };
-    }
-    return {
-      greeting,
-      subtitle: t("检测到 {n} 台服务器处于离线状态，请及时排查处理。", { n: offlineNodes }),
-    };
-  }
-
-  // 2. 暂未连接服务器
-  if (totalNodes === 0) {
-    return {
-      greeting,
-      subtitle: t("暂未检测到在线服务器，等待节点客户端数据上报。"),
-    };
-  }
-
-  // 3. 临期提醒（无离线节点但有临近到期节点）
-  if (renewalCount > 0) {
-    return {
-      greeting,
-      subtitle: t("当前有 {n} 台服务器临近到期，请留意续费维护。", { n: renewalCount }),
-    };
-  }
-
-  // 4. 全员在线健康：按时段给出贴切且长度均衡的生产/工作问候
-  if (hour >= 0 && hour < 5) {
-    return {
-      greeting,
-      subtitle: t("夜间全站服务器运行平稳，各项指标持续实时监控中。"),
-    };
-  }
-  if (hour >= 5 && hour < 11) {
-    return {
-      greeting,
-      subtitle: t("全站服务器运行健康，系统资源与网络指标持续监控中。"),
-    };
-  }
-  if (hour >= 11 && hour < 13) {
-    return {
-      greeting,
-      subtitle: t("当前所有服务器运行平稳，系统负载与核心指标持续采集中。"),
-    };
-  }
-  if (hour >= 13 && hour < 18) {
-    return {
-      greeting,
-      subtitle: t("所有服务器运行稳定，系统负载与网络吞吐持续监控中。"),
-    };
-  }
-  return {
-    greeting,
-    subtitle: t("全站服务器运行良好，网络状态与系统负载数据持续采集中。"),
-  };
 }
 
 interface OverviewMetricCards {
@@ -358,30 +282,18 @@ function HomeOverviewCards({
   const isAllHealthy = overview.offlineNodes === 0 && overview.totalNodes > 0;
   const renewalReminders = getRenewalReminders(renewalNodes, Date.now(), {
     requireOnlineForExpired: true,
+    warningDays: renewalReminderDays,
   });
   const renewalCount = renewalReminders.length;
-  const greetingInfo = getTimeGreetingInfo(
-    overview.totalNodes,
-    overview.onlineNodes,
-    overview.offlineNodes,
-    renewalCount,
-  );
-
   return (
     <section
       className={`mao-dashboard-hero home-overview${dense ? " is-dense" : ""}`}
-      aria-label={t("首页总览")}
+      aria-label={t("更多指标")}
       data-stat-cards={statCardCount}
     >
-      {/* 左侧主要区域：问候语 + 6 宫格指标小卡片 */}
       <div className="mao-hero-main">
-        <div className="mao-hero-header">
-          <div className="mao-badge">
-            <Sparkles size={12} className="text-(--text-primary)" />
-            <span>{t("监控总览")}</span>
-          </div>
-          <h1 className="mao-hero-greeting flex items-center gap-1.5 flex-wrap">
-            <span>{greetingInfo.greeting}{t("，")}</span>
+        {loggedIn && (
+          <div className="fleet-profile">
             {isEditingName ? (
               <span className="inline-flex items-center gap-1">
                 <input
@@ -415,25 +327,13 @@ function HomeOverviewCards({
                 </button>
               </span>
             ) : (
-              <span
-                className={`inline-flex items-center gap-1.5 min-w-0 max-w-full group ${loggedIn ? "cursor-pointer" : ""}`}
-                onClick={loggedIn ? handleStartEdit : undefined}
-                title={loggedIn ? t("点击快速修改管理员昵称") : undefined}
-              >
-                <DiaTextReveal text={username || "Guest"} />
-                {loggedIn && (
-                  <Pencil
-                    size={13}
-                    className="shrink-0 text-(--text-tertiary) opacity-0 group-hover:opacity-80 hover:text-(--accent-500) transition-all"
-                  />
-                )}
-              </span>
+              <button type="button" className="inline-flex items-center gap-1.5 min-w-0 max-w-full"
+                onClick={handleStartEdit} title={t("点击快速修改管理员昵称")}>
+                <span className="truncate">{username}</span><Pencil size={14} aria-hidden />
+              </button>
             )}
-          </h1>
-          <p className="mao-hero-subtitle">
-            {greetingInfo.subtitle}
-          </p>
-        </div>
+          </div>
+        )}
 
         {/* 指标卡片（最多 6 张，可在设置里逐张关掉）：data-cards 是实际张数，CSS 按张数排版，避免留空格 */}
         {statCardCount > 0 && (
@@ -925,8 +825,7 @@ export function NodeGrid() {
   }, [visibleNodes, visibleMeta]);
   const showHomeOverview = themeSettings.isReady && themeSettings.showHomeOverview;
   const hasNodes = visibleMeta.length > 0;
-  const loggedIn = Boolean(me?.logged_in);
-  const canAccessAssets = loggedIn || themeSettings.showPriceForGuests;
+  const { isPriceVisible: canAccessAssets } = usePriceVisibility();
   // 资产总值卡片：访客能不能看价格由 showPriceForGuests 管；整张卡还可以在设置里单独关掉（showAssetOverview）。
   const showAssetCard = showHomeOverview && hasNodes && themeSettings.showAssetOverview;
   const overviewMetricCards: OverviewMetricCards = {
@@ -1185,7 +1084,8 @@ export function NodeGrid() {
     [renderItems, mode],
   );
   const showGroupTabs =
-    themeSettings.isReady && themeSettings.showGroupTabs && groupOptions.length > 0;
+    themeSettings.isReady && themeSettings.showGroupTabs && groupOptions.length > 0 &&
+    (groupOptions.length > 1 || visibleNodes.some((node) => node.group !== groupOptions[0]));
   const showHomeSort = sortEnabled && visibleNodes.length > 1;
   // 地区栏:只有一个地区时筛选无意义,>1 才显示。
   const showRegionBar =
@@ -1207,11 +1107,6 @@ export function NodeGrid() {
       {cards}
     </div>
   );
-  const controlsWrapClassName = clsx(
-    "home-controls-bar",
-    showHomeSort && "has-sort",
-  );
-
   if (!themeSettings.isReady || !storeHydrated) {
     if (!nodeInfoError) return null;
     return (
@@ -1229,39 +1124,41 @@ export function NodeGrid() {
   const homeHeader = (
     <>
       {showCostFloatingButton && <DraggableCostBall />}
-      <HomeBrand siteName={siteName} />
+      {!showHomeOverview && <HomeBrand siteName={siteName} />}
       {showHomeOverview && (
-        <HomeOverviewCards
-          overview={overview}
-          dense={mode === "mini" || mode === "list"}
-          showDetailButton={showCostDetailButton}
-          showAssetCard={showAssetCard}
-          metricCards={overviewMetricCards}
-          renewalReminderDays={
-            themeSettings.isReady ? themeSettings.renewalReminderDays : 0
-          }
-          renewalNodes={renewalNodes}
-          costSummary={costSummary}
-          costLoading={costLoading}
-          showOverviewRatings={themeSettings.showOverviewRatings}
-          showBandwidthRating={themeSettings.showBandwidthRating}
-          bandwidthRatingLabels={themeSettings.bandwidthRatingLabels}
-          showAssetRating={themeSettings.showAssetRating}
-          assetRatingLabels={themeSettings.assetRatingLabels}
-          username={
-            me?.logged_in
-              ? (themeSettings.adminNickname?.trim() || me?.username || "Admin")
-              : "Guest"
-          }
-          loggedIn={Boolean(me?.logged_in)}
-          visibleNodes={visibleNodes}
-          nameByUuid={nameByUuid}
-          clusterOverviewMode={themeSettings.clusterOverviewMode}
-          matrixMockFill={themeSettings.matrixMockFill}
-          matrixBootAnimation={themeSettings.matrixBootAnimation}
-          matrixBootEffect={themeSettings.matrixBootEffect}
-          matrixCustomPattern={themeSettings.matrixCustomPattern}
-        />
+        <FleetOverview servers={visibleMeta} showAssets={showCostDetailButton}>
+          <HomeOverviewCards
+            overview={overview}
+            dense={mode === "mini" || mode === "list"}
+            showDetailButton={showCostDetailButton}
+            showAssetCard={showAssetCard}
+            metricCards={overviewMetricCards}
+            renewalReminderDays={
+              themeSettings.isReady ? themeSettings.renewalReminderDays : 0
+            }
+            renewalNodes={renewalNodes}
+            costSummary={costSummary}
+            costLoading={costLoading}
+            showOverviewRatings={themeSettings.showOverviewRatings}
+            showBandwidthRating={themeSettings.showBandwidthRating}
+            bandwidthRatingLabels={themeSettings.bandwidthRatingLabels}
+            showAssetRating={themeSettings.showAssetRating}
+            assetRatingLabels={themeSettings.assetRatingLabels}
+            username={
+              me?.logged_in
+                ? (themeSettings.adminNickname?.trim() || me?.username || "Admin")
+                : "Guest"
+            }
+            loggedIn={Boolean(me?.logged_in)}
+            visibleNodes={visibleNodes}
+            nameByUuid={nameByUuid}
+            clusterOverviewMode={themeSettings.clusterOverviewMode}
+            matrixMockFill={themeSettings.matrixMockFill}
+            matrixBootAnimation={themeSettings.matrixBootAnimation}
+            matrixBootEffect={themeSettings.matrixBootEffect}
+            matrixCustomPattern={themeSettings.matrixCustomPattern}
+          />
+        </FleetOverview>
       )}
     </>
   );
@@ -1285,49 +1182,21 @@ export function NodeGrid() {
         className="mao-cluster-card"
         aria-label={t("服务器集群与监控列表")}
       >
-        {showHomeOverview ? (
-          <div className="mao-section-header">
-            <div className="mao-section-title-wrap">
-              <h2 className="mao-section-title">{t("服务器矩阵与实时监控")}</h2>
-              <p className="mao-section-sub">
-                {t("实时监控服务器负载、资源占用、网络吞吐与在线状态。")}
-              </p>
-            </div>
-            {(showGroupTabs || showHomeSort) && (
-              <div className="mao-section-header-actions">
-                {showGroupTabs && (
-                  <GroupTabs
-                    groups={groupOptions}
-                    selectedGroup={selectedGroup}
-                    onSelectGroup={handleSelectGroup}
-                  />
-                )}
-                {showHomeSort && <HomeSortControl state={sort} />}
-              </div>
-            )}
-          </div>
-        ) : (
-          (showGroupTabs || showHomeSort) && (
-            <div className={controlsWrapClassName}>
-              {showGroupTabs && (
-                <GroupTabs
-                  groups={groupOptions}
-                  selectedGroup={selectedGroup}
-                  onSelectGroup={handleSelectGroup}
-                />
-              )}
-              {showHomeSort && <HomeSortControl state={sort} />}
-            </div>
-          )
-        )}
-        {showRegionBar && (
-          <RegionTabs
-            regions={regionOptions}
-            selectedRegion={selectedRegion}
-            onSelectRegion={handleSelectRegion}
-            onReorder={handleRegionReorder}
-          />
-        )}
+        <div className="server-tools">
+          <h2>{t("服务器")}</h2>
+          {showGroupTabs && (
+            <GroupTabs groups={groupOptions} selectedGroup={selectedGroup} onSelectGroup={handleSelectGroup} />
+          )}
+          {showRegionBar && (
+            <RegionTabs
+              regions={regionOptions}
+              selectedRegion={selectedRegion}
+              onSelectRegion={handleSelectRegion}
+              onReorder={handleRegionReorder}
+            />
+          )}
+          {showHomeSort && <HomeSortControl state={sort} />}
+        </div>
         {isList ? (
           <NodeListView items={renderItems} listRef={containerRef} />
         ) : (

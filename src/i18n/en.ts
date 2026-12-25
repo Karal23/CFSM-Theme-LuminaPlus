@@ -3,6 +3,33 @@
  * 新增中文文案时在这里补一条英文；漏了的话英文界面会显示中文，开发环境控制台会提示。
  */
 export const EN: Record<string, string> = {
+  // —— 仪表盘 ——
+  "不限量": "Unlimited",
+  "平均丢包 {loss}": "Avg loss {loss}",
+  "当前丢包": "Current loss",
+  "当前延迟": "Current latency",
+  "快捷操作": "Quick actions",
+  "探测目标": "Target",
+  "收起指标": "Less",
+  "无固定到期日": "No expiry",
+  "更多指标": "More",
+  "更新于 {time}": "Updated {time}",
+  "最近到期": "Next expiry",
+  "最高流量使用率": "Top usage",
+  "服务器信息": "Server information",
+  "概览": "Overview",
+  "每月 {n} 日": "Day {n} of each month",
+  "流量计费": "Traffic billing",
+  "流量重置": "Traffic reset",
+  "系统负载": "System resources",
+  "线路可达": "Reachable",
+  "线路延迟": "Latency",
+  "续费价格": "Renewal price",
+  "节点在线": "Online",
+  "资源与网络": "Resources and network",
+  "趋势": "Trend",
+  "近 {n} 小时": "Last {n} h",
+
   // —— 通用 ——
   "开启": "On",
   "关闭": "Close",

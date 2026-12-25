@@ -26,9 +26,12 @@ export function PageBack({
   }
 
   return (
-    <Link to="/" className="instance-page-back" onClick={markHomeReturnTransition}>
-      <ChevronLeft size={14} />
-      {t("返回")}
-    </Link>
+    <>
+      <FloatingControls homeActions={false} />
+      <Link to="/" className="instance-page-back" onClick={markHomeReturnTransition}>
+        <ChevronLeft size={14} />
+        {t("返回")}
+      </Link>
+    </>
   );
 }

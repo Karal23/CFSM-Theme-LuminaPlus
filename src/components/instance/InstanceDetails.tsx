@@ -1,13 +1,18 @@
 import type { ReactNode } from "react";
 import { useNodeMeta, useNodeMetrics } from "@/hooks/useNode";
+import { PageBack } from "@/components/shell/PageBack";
+import { usePriceVisibility } from "@/hooks/usePriceVisibility";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
+import { formatRenewalPrice } from "@/utils/billing";
 import { Flag } from "@/components/ui/Flag";
 import { InstanceSwitcher } from "./InstanceSwitcher";
 import {
   formatBytes,
   formatUptimeDays,
+  formatExpiryDate,
 } from "@/utils/format";
 import { resolveThresholdColor } from "@/utils/metricTone";
-import { resolveTrafficUsage } from "@/utils/traffic";
+import { resolveTrafficUsage, trafficTypeLabel } from "@/utils/traffic";
 import { InstancePanel } from "./InstancePanel";
 import { t } from "@/i18n";
 
@@ -18,6 +23,36 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
   second: "2-digit",
 });
 
+export function InstanceHeading({ uuid }: { uuid: string }) {
+  const meta = useNodeMeta(uuid);
+  const metrics = useNodeMetrics(uuid);
+  if (!meta || !metrics) return null;
+  return (
+    <header className="node-heading">
+      <div className="node-heading-nav">
+        <PageBack homeActions={false} />
+        <div className="node-heading-status">
+          {metrics.updatedAt > 0 && (
+            <time dateTime={new Date(metrics.updatedAt).toISOString()}>
+              {t("更新于 {time}", { time: TIME_FORMATTER.format(metrics.updatedAt) })}
+            </time>
+          )}
+          <span className={`instance-status-pill ${metrics.online ? "is-online" : "is-offline"}`}>
+            <span className="instance-status-pill-dot" aria-hidden />
+            {metrics.online == null ? t("未知") : metrics.online ? t("在线") : t("离线")}
+          </span>
+        </div>
+      </div>
+      <InstanceSwitcher
+        currentUuid={uuid}
+        title={meta.name?.trim() || t("实例信息")}
+        titleIcon={<Flag region={meta.region} size={24} />}
+      />
+      {metrics.online === false && <p role="status">{t("节点当前离线，以下展示最近一次上报的缓存数据。")}</p>}
+    </header>
+  );
+}
+
 export function InstanceDetails({
   uuid,
 }: {
@@ -25,6 +60,8 @@ export function InstanceDetails({
 }) {
   const meta = useNodeMeta(uuid);
   const metrics = useNodeMetrics(uuid);
+  const { isPriceVisible } = usePriceVisibility();
+  const { showCardPrice } = useThemeSettings();
 
   if (!meta || !metrics) return null;
 
@@ -42,28 +79,9 @@ export function InstanceDetails({
   );
   const lastUpdated =
     metrics.updatedAt > 0 ? TIME_FORMATTER.format(metrics.updatedAt) : "—";
-  const trimmedName = meta.name?.trim();
-  const panelTitle = trimmedName ? t("{name} 信息", { name: trimmedName }) : t("实例信息");
-
+  const price = isPriceVisible && showCardPrice ? formatRenewalPrice(meta) : null;
   return (
-    <InstancePanel
-      titleRow={
-        <InstanceSwitcher
-          currentUuid={uuid}
-          title={panelTitle}
-          titleIcon={<Flag region={meta.region} size={15} />}
-        />
-      }
-      aside={
-        <span className={`instance-status-pill ${isOnline ? "is-online" : "is-offline"}`}>
-          <span className="instance-status-pill-dot" aria-hidden />
-          {isOnline ? t("在线") : t("离线")}
-        </span>
-      }
-      description={
-        isOnline ? undefined : t("节点当前离线，以下展示最近一次上报的缓存数据。")
-      }
-    >
+    <InstancePanel title={t("服务器信息")} className="node-specifications">
       <div className="instance-info-groups">
         <div className="instance-info-group">
           <div className="instance-info-group-title">{t("系统")}</div>
@@ -72,11 +90,13 @@ export function InstanceDetails({
             value={`${meta.cpu_name || "—"}${meta.cpu_cores > 0 ? ` (x${meta.cpu_cores})` : ""}`}
           />
           <InfoRow label={t("架构")} value={meta.arch || "—"} />
-          <InfoRow label={t("显卡")} value={meta.gpu_name || "—"} />
+          {meta.gpu_name && <InfoRow label={t("显卡")} value={meta.gpu_name} />}
           <InfoRow label={t("操作系统")} value={meta.os || "—"} />
           {/* 原来这里是「虚拟化」，但 CF-Server-Monitor 不上报该字段(见 toNodeInfo)，
               永远显示「—」。换成后端确实下发、之前一直没用上的内核版本。 */}
           <InfoRow label={t("内核版本")} value={meta.kernel_version || "—"} />
+          <InfoRow label={t("到期")} value={formatExpiryDate(meta.expired_at) ?? t("无固定到期日")} />
+          {price && <InfoRow label={t("续费价格")} value={price} />}
         </div>
 
         <div className="instance-info-group">
@@ -148,6 +168,7 @@ export function InstanceDetails({
             <span className="instance-info-label">{t("本期流量")}</span>
             <div className="instance-info-traffic">
               <span className="instance-info-value">{`↑ ${formatBytes(metrics.trafficUpMonthly)} · ↓ ${formatBytes(metrics.trafficDownMonthly)}`}</span>
+              {meta.traffic_limit <= 0 && <span className="instance-info-note">{t("不限量")}</span>}
               {meta.traffic_limit > 0 && (
                 <>
                   <div className="instance-progress-track" aria-hidden>
@@ -166,6 +187,8 @@ export function InstanceDetails({
               )}
             </div>
           </div>
+          <InfoRow label={t("流量计费")} value={trafficTypeLabel(meta.traffic_limit_type)} />
+          {meta.traffic_reset_day > 0 && <InfoRow label={t("流量重置")} value={t("每月 {n} 日", { n: meta.traffic_reset_day })} />}
         </div>
       </div>
     </InstancePanel>

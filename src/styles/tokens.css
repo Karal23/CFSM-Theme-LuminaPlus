@@ -1,17 +1,29 @@
-/* Apple Developer 无边框视觉令牌。
-   浅色：#ffffff 纯白画布 + #f5f5f7 无边框卡片；深色：#000000 纯黑画布 + #161617 无边框卡片。
+/* 明暗两套语义颜色。
    token 只声明在根元素上，避免带 data-appearance 的元素覆盖 <html> 上的自定义指标色。 */
 
 :root,
 :root[data-appearance="light"] {
   --bg-0: #ffffff;
+  --canvas: #f2f3f7;
+  --panel-shadow: 0 2px 8px rgb(20 30 53 / 3%), 0 1px 2px rgb(20 30 53 / 3%);
+  --action: #0063cf;
+  --healthy: #087e4a;
+  --caution: #a64b00;
+  --critical: #c62820;
+  --ring-green: #16b966;
+  --ring-mint: #40d692;
+  --ring-blue: #087eff;
+  --ring-cyan: #40baff;
+  --glass: rgb(255 255 255 / 83%);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 88%), 0 1px 5px rgb(32 35 44 / 9%);
 
-  --surface: #f5f5f7;
+  --surface: #ffffff;
   --surface-elev: #ededf0;
   --surface-sunken: #f8f8fa;
+  --surface-inset: #f5f6f9;
   --surface-nested: #ffffff;
-  --surface-nested-hover: #ffffff;
-  --hover-bg: #ededf0;
+  --surface-nested-hover: #f3f4f8;
+  --hover-bg: #fcfcff;
 
   --nav-bg: rgba(255, 255, 255, 0.78);
   --tooltip-glass-bg: rgba(246, 246, 249, 0.72);
@@ -26,9 +38,9 @@
   --border-strong: rgba(0, 0, 0, 0.14);
   --hairline: rgba(0, 0, 0, 0.075);
 
-  --text-primary: #1d1d1f;
-  --text-secondary: #6e6e73;
-  --text-tertiary: #86868b;
+  --text-primary: #1a1b20;
+  --text-secondary: #5f626c;
+  --text-tertiary: #686b75;
 
   --fill-secondary: rgba(118, 118, 128, 0.12);
   --fill-tertiary: rgba(0, 0, 0, 0.055);
@@ -89,10 +101,23 @@
 
 :root[data-appearance="dark"] {
   --bg-0: #000000;
+  --canvas: #09090b;
+  --panel-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  --action: #64b5ff;
+  --healthy: #4cda90;
+  --caution: #ffb24d;
+  --critical: #ff756b;
+  --ring-green: #1bc979;
+  --ring-mint: #57e896;
+  --ring-blue: #238bff;
+  --ring-cyan: #54caff;
+  --glass: rgb(55 55 60 / 83%);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 2px 5px rgb(0 0 0 / 10%);
 
-  --surface: #161617;
+  --surface: #1c1c1e;
   --surface-elev: #1d1d1f;
   --surface-sunken: #111112;
+  --surface-inset: #28282c;
   --surface-nested: #1e1e21;
   --surface-nested-hover: #26262a;
   --hover-bg: #1c1c1f;
@@ -112,7 +137,7 @@
 
   --text-primary: #f5f5f7;
   --text-secondary: #a1a1a6;
-  --text-tertiary: #6e6e73;
+  --text-tertiary: #a7a7b0;
 
   --fill-secondary: rgba(118, 118, 128, 0.24);
   --fill-tertiary: rgba(255, 255, 255, 0.075);

@@ -370,6 +370,15 @@ export function RegionTabs({
         role="group"
         data-reordering={draggingCode ? "true" : undefined}
       >
+        <button
+          type="button"
+          className="home-region-chip"
+          aria-pressed={selectedRegion === HOME_ALL_REGION}
+          data-active={selectedRegion === HOME_ALL_REGION}
+          onClick={() => onSelectRegion(HOME_ALL_REGION)}
+        >
+          {t("全部")}
+        </button>
         {order.map((code) => {
           const region = byCode.get(code);
           if (!region) return null;

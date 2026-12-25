@@ -16,6 +16,7 @@ import {
   DEFAULT_PING_LOSS_COLORS,
   DEFAULT_PING_LOSS_THRESHOLDS,
   DEFAULT_TRAFFIC_SPECTRUM_COLORS,
+  STATUS_BAR_PRESETS,
 } from "@/utils/themeSettings";
 
 // 丢包使用连续 HSL 热力渐变；延迟使用下方独立的离散监控状态阶梯。
@@ -316,6 +317,17 @@ export function resolveCustomLossColor(
   if (pct <= t.low) return c.low;
   if (pct <= t.medium) return c.medium;
   return c.high;
+}
+
+// The default graph palette is too light for small numerals on a white
+// surface. Use paired light/dark text colors, keeping user overrides intact.
+const criticalTones = new Set(STATUS_BAR_PRESETS.map(p => p.latencyColors.critical));
+const cautionTones = new Set(STATUS_BAR_PRESETS.flatMap(p => [p.latencyColors.moderate, p.latencyColors.elevated]));
+
+export function metricTextColor(color: string): string {
+  if (criticalTones.has(color) || color === "var(--status-error)") return "var(--critical)";
+  if (cautionTones.has(color) || color === "var(--status-warning)") return "var(--caution)";
+  return color;
 }
 
 /** 方案 3 丢包数值读数色：0% 常态保持主色白/黑，出现丢包时立即跳出语义橙/红。 */

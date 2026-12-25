@@ -121,7 +121,7 @@ export function InstanceSwitcher({
 
   return (
     <div className="instance-switcher" ref={rootRef}>
-      <h2 className="instance-panel-title">
+      <h1 className="instance-panel-title">
         {canSwitch ? (
           <button
             type="button"
@@ -153,7 +153,7 @@ export function InstanceSwitcher({
             <span className="instance-switcher-title">{title}</span>
           </span>
         )}
-      </h2>
+      </h1>
       {open && canSwitch && (
         <div
           id={listId}

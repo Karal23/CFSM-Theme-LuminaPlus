@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDismissablePopover } from "@/hooks/useDismissablePopover";
 import type { LucideIcon } from "lucide-react";
@@ -33,10 +34,9 @@ import {
 } from "@/utils/duoSideColumn";
 import { getAdminUrl } from "@/services/cfsm/config";
 import { markHomeReturnTransition } from "@/utils/routeTransition";
-import { setLang, useLang } from "@/i18n";
+import { ensureLangLoaded, setLang, t, useLang } from "@/i18n";
 import type { NodeViewMode } from "@/utils/themeSettings";
 import { clsx } from "clsx";
-import { t } from "@/i18n";
 import { MetricColorPicker } from "./MetricColorPicker";
 
 // 悬浮球切换按钮展示"下一档"的图标/文案(点击后会切到的视图),而不是当前视图——
@@ -119,7 +119,6 @@ export function FloatingControls({
   const showPriceToggle = loggedIn;
   const showSyncWarning = failureStreak >= 2;
   const showBack = inSideColumn && Boolean(backTo);
-  const hiddenTabIndex = collapsed ? -1 : undefined;
   const currentAppearance = RESOLVED_APPEARANCE_META[resolvedAppearance];
 
   const toggleAppearance = () => {
@@ -135,7 +134,7 @@ export function FloatingControls({
     actions.push({
       key: "appearance",
       priority: 3,
-      icon: currentAppearance.icon,
+      icon: RESOLVED_APPEARANCE_META[currentAppearance.next].icon,
       label: t("切换外观风格"),
       title: t("外观：{from} → {to}", {
         from: t(currentAppearance.label),
@@ -190,7 +189,11 @@ export function FloatingControls({
     icon: Languages,
     label: lang === "zh" ? "切换语言 / Switch language" : "Switch language / 切换语言",
     title: lang === "zh" ? "语言：中文 → English" : "Language: English → 中文",
-    onSelect: () => setLang(lang === "zh" ? "en" : "zh"),
+    onSelect: async () => {
+      const next = lang === "zh" ? "en" : "zh";
+      await ensureLangLoaded(next);
+      setLang(next);
+    },
   });
   if (showThemeManage) {
     actions.push({
@@ -216,14 +219,13 @@ export function FloatingControls({
   const ordered = inSideColumn
     ? [...actions].sort((a, b) => a.priority - b.priority)
     : actions;
-  const visibleCount =
-    inSideColumn && columnRoom !== null
-      ? columnVisibleCount(columnRoom, ordered.length)
-      : ordered.length;
+  const visibleCount = inSideColumn
+    ? (columnRoom === null ? ordered.length : columnVisibleCount(columnRoom, ordered.length))
+    : ordered.filter(action => action.key === "appearance" || action.key === "view").length;
   const barActions = ordered.slice(0, visibleCount);
   const menuActions = ordered.slice(visibleCount);
   const showMore = menuActions.length > 0;
-  const isMenuOpen = menuOpen && showMore;
+  const isMenuOpen = (inSideColumn ? menuOpen : !collapsed) && showMore;
 
   // 侧栏模式下量一下按钮栏能用的高度：屏幕高度 − 底边距（外屏横放避让摄像头时更高）− 顶部系统图标区 − 返回圆钮。
   // 方向、内外屏切换都会触发 resize；底边距由 <html> 上的类决定，等它更新完下一帧再量。
@@ -258,7 +260,10 @@ export function FloatingControls({
     menuRef.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
   }, [isMenuOpen]);
 
-  const dismissMenu = useCallback(() => setMenuOpen(false), []);
+  const dismissMenu = useCallback(() => {
+    if (inSideColumn) setMenuOpen(false);
+    else setCollapsed(true);
+  }, [inSideColumn]);
   const menuPopoverRefs = useMemo(() => [menuRef, moreRef], []);
   useDismissablePopover({
     open: isMenuOpen,
@@ -267,32 +272,24 @@ export function FloatingControls({
     returnFocusRef: moreRef,
   });
 
-  // 展开的横向快捷栏会盖住顶栏站点名（由 Home 撤出）；放进侧栏时不占顶栏，不必撤出。
   useEffect(() => {
-    onExpandedChange?.(!collapsed && !inSideColumn);
-  }, [collapsed, inSideColumn, onExpandedChange]);
-  useEffect(() => () => onExpandedChange?.(false), [onExpandedChange]);
+    onExpandedChange?.(isMenuOpen);
+    return () => onExpandedChange?.(false);
+  }, [isMenuOpen, onExpandedChange]);
 
-  // 仅监听用户主动的滚轮/触摸滑动手势（wheel / touchmove），100% 免疫任何 DOM 尺寸变化或重排引发的 scroll 事件
-  useEffect(() => {
-    if (collapsed || inSideColumn) return;
-
-    const handleUserScroll = () => {
-      setCollapsed(true);
-      setColorsOpen(false);
-    };
-
-    window.addEventListener("wheel", handleUserScroll, { passive: true });
-    window.addEventListener("touchmove", handleUserScroll, { passive: true });
-
-    return () => {
-      window.removeEventListener("wheel", handleUserScroll);
-      window.removeEventListener("touchmove", handleUserScroll);
-    };
-  }, [collapsed, inSideColumn]);
+  useDismissablePopover({
+    open: colorsOpen,
+    refs: [rootRef],
+    onDismiss: () => setColorsOpen(false),
+    returnFocusRef: moreRef,
+  });
 
   const toggleControls = () => {
     // 收起快捷栏时同时结束子面板状态，避免下次展开时调色盘自动复现。
+    if (colorsOpen) {
+      setColorsOpen(false);
+      return;
+    }
     const nextCollapsed = !collapsed;
     if (nextCollapsed) setColorsOpen(false);
     setCollapsed(nextCollapsed);
@@ -313,7 +310,6 @@ export function FloatingControls({
     const common = {
       "aria-label": action.label,
       title: action.title,
-      tabIndex: hiddenTabIndex,
       className,
     };
     if (action.to) {
@@ -349,10 +345,10 @@ export function FloatingControls({
     const content = (
       <>
         <Icon size={20} aria-hidden />
-        <span>{action.title}</span>
+        <span>{action.key === "lang" ? (lang === "zh" ? "English" : "简体中文") : action.title}</span>
       </>
     );
-    const close = () => setMenuOpen(false);
+    const close = () => { dismissMenu(); moreRef.current?.focus(); };
     if (action.to) {
       return (
         <Link key={action.key} to={action.to} role="menuitem" className={className} onClick={close}>
@@ -372,7 +368,6 @@ export function FloatingControls({
         key={action.key}
         type="button"
         role="menuitem"
-        aria-pressed={action.pressed}
         className={className}
         onClick={() => {
           close();
@@ -384,7 +379,9 @@ export function FloatingControls({
     );
   };
 
-  return (
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setToolbar(document.getElementById("navigation-tools")), []);
+  const controls = (
     <div
       ref={rootRef}
       className={clsx(
@@ -411,11 +408,11 @@ export function FloatingControls({
             </Link>
           )}
           {barActions.length > 0 && (
-            <div className="floating-controls-actions" aria-hidden={collapsed}>
+            <div className="floating-controls-actions" role="group" aria-label={t("快捷操作")}>
               {barActions.map(renderBarAction)}
             </div>
           )}
-          {inSideColumn && showMore && (
+          {showMore && (
             <button
               ref={moreRef}
               type="button"
@@ -427,26 +424,10 @@ export function FloatingControls({
               title={t("更多操作")}
               aria-haspopup="menu"
               aria-expanded={isMenuOpen}
-              onClick={toggleMenu}
+              onClick={inSideColumn ? toggleMenu : toggleControls}
             >
-              <Ellipsis size={16} />
-            </button>
-          )}
-          {!inSideColumn && (
-            <button
-              type="button"
-              className="control-button floating-controls-trigger grid h-9 w-9 place-items-center"
-              aria-label={collapsed ? t("展开快捷按钮") : t("收起快捷按钮")}
-              aria-expanded={!collapsed}
-              onClick={toggleControls}
-              title={collapsed ? t("展开快捷按钮") : t("收起快捷按钮")}
-            >
-              {/* 只用一枚左箭头（箭头指向快捷栏展开的方向）：展开时由 CSS 转 180° 变成右箭头，
-                  和快捷栏的收放同步，不再是瞬间换图标 */}
-              <ChevronLeft size={16} className="floating-controls-trigger-icon" aria-hidden />
-              {showSyncWarning && collapsed && (
-                <span className="floating-controls-warning-dot" aria-hidden />
-              )}
+              <Ellipsis size={20} />
+              {showSyncWarning && <span className="floating-controls-warning-dot" aria-hidden />}
             </button>
           )}
         </div>
@@ -455,15 +436,24 @@ export function FloatingControls({
             ref={menuRef}
             className="floating-controls-menu"
             role="menu"
+            onKeyDown={(e) => {
+              if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+              const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+              const index = items.indexOf(document.activeElement as HTMLElement);
+              const delta = e.key === "ArrowUp" ? -1 : 1;
+              const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + delta + items.length) % items.length;
+              e.preventDefault();
+              items[next]?.focus();
+            }}
             aria-label={t("更多操作")}
           >
             {menuActions.map(renderMenuAction)}
           </div>
         )}
         {showColorPicker && colorsMounted && (
-          <MetricColorPicker hidden={collapsed || !colorsOpen} />
+          <MetricColorPicker hidden={!colorsOpen} />
         )}
-        {showSyncWarning && !collapsed && !colorsOpen && !isMenuOpen && (
+        {showSyncWarning && inSideColumn && !colorsOpen && !isMenuOpen && (
           <div className="floating-controls-sync-warning pointer-events-none flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--status-offline)_32%,transparent)] bg-[color-mix(in_srgb,var(--surface-a)_90%,transparent)] px-3 py-1 text-[11px] font-medium text-(--status-offline) shadow-[0_10px_25px_-18px_rgba(0,0,0,0.8)] backdrop-blur">
             <AlertTriangle size={12} />
             <span>{t("实时状态同步异常，当前展示的是最近缓存")}</span>
@@ -472,4 +462,5 @@ export function FloatingControls({
       </div>
     </div>
   );
+  return !inSideColumn && toolbar ? createPortal(controls, toolbar) : controls;
 }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useState, type Ref } from "react";
+import { memo, useCallback, useId, useState, type Ref } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, CircleDollarSign } from "lucide-react";
 import { clsx } from "clsx";
@@ -6,6 +6,7 @@ import { Flag } from "@/components/ui/Flag";
 import { OsLogo } from "@/components/ui/OsLogo";
 import { getLeavingItemStyle, type FlipRenderItem } from "@/hooks/useFlipGrid";
 import type { FlipItemRect } from "@/utils/flipLayout";
+import { ProbeReadings } from "./MultiPingStatus";
 import { useNodeCardModel } from "@/hooks/useNodeCardModel";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useMetricColorsVersion, useOverriddenMetricColors } from "@/hooks/useMetricColors";
@@ -255,6 +256,7 @@ const NodeRow = memo(function NodeRow({
     pingBucketCount: HOMEPAGE_PING_BUCKET_COUNT,
   });
   const detailPrefetch = useNodeDetailPrefetch(uuid);
+  const readingsId = useId();
   const leavingStyle = getLeavingItemStyle(leaving);
 
   if (!model.node) {
@@ -274,6 +276,7 @@ const NodeRow = memo(function NodeRow({
     traffic,
     ping,
     pingBuckets,
+    homepagePingLines,
     footerTags,
     expire,
     expireColor,
@@ -295,7 +298,7 @@ const NodeRow = memo(function NodeRow({
   );
   const listPingStatus = formatListPingStatus(ping.lastValue, listPingState);
   const detailLabels = nodeDetailLinkLabels(node.name, osName);
-  const usedPct = `${Math.round(clamp01(traffic.fraction) * 100)}%`;
+  const usedPct = node.traffic_limit > 0 ? `${Math.round(clamp01(traffic.fraction) * 100)}%` : "∞";
   const rowLabel = [
     node.name,
     t("系统 {value}", { value: formatOsLabel(osName, node.os) }),
@@ -306,7 +309,7 @@ const NodeRow = memo(function NodeRow({
     t("上行 {value}", { value: `${upRate.value}${upRate.unit}` }),
     t("下行 {value}", { value: `${downRate.value}${downRate.unit}` }),
     t("流量使用 {value}", { value: usedPct }),
-    t("网络延迟 {value}", { value: listPingStatus.ariaText }),
+    homepagePingLines.length ? t("各线路延迟与丢包") : t("网络延迟 {value}", { value: listPingStatus.ariaText }),
     node.online === true ? t("在线") : node.online === false ? t("离线") : t("状态未知"),
     t("运行 {value}", { value: `${uptime.value}${uptime.unit}` }),
     t("到期 {value}", { value: `${expire.value}${expire.unit}` }),
@@ -324,6 +327,7 @@ const NodeRow = memo(function NodeRow({
       aria-hidden={leaving ? true : undefined}
       title={detailLabels.title}
       aria-label={rowLabel}
+      aria-describedby={homepagePingLines.length ? readingsId : undefined}
       {...(leaving ? undefined : detailPrefetch)}
     >
       <div className="node-list-cell node-list-node">
@@ -465,20 +469,24 @@ const NodeRow = memo(function NodeRow({
         </span>
       </div>
 
-      <div className="node-list-cell col-net">
-        <ListLatency
-          latency={ping.lastValue}
-          loadState={ping.loadState}
-          hasRealHomepagePingBinding={hasRealHomepagePingBinding}
-          pingIsAssigned={ping.isAssigned}
-          latencyColor={latencyColor}
-          buckets={pingBuckets}
-          redrawKey={redrawKey}
-        />
+      <div className="node-list-cell col-net" id={readingsId}>
+        {homepagePingLines.length > 0 ? (
+          <ProbeReadings uuid={uuid} lines={homepagePingLines} live={node.online ? node.ping : undefined} />
+        ) : (
+          <ListLatency
+            latency={ping.lastValue}
+            loadState={ping.loadState}
+            hasRealHomepagePingBinding={hasRealHomepagePingBinding}
+            pingIsAssigned={ping.isAssigned}
+            latencyColor={latencyColor}
+            buckets={pingBuckets}
+            redrawKey={redrawKey}
+          />
+        )}
       </div>
 
       <div className="node-list-cell col-life node-list-stack">
-        {!isOffline && uptime.value !== "—" ? (
+        {isOffline ? <strong className="node-offline-label">{t("离线")}</strong> : uptime.value !== "—" ? (
           <span className="node-list-uptime-pill tabular">
             {uptime.value}
             {uptime.unit}

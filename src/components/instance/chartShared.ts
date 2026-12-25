@@ -82,7 +82,14 @@ function supportsOklch(): boolean {
   return oklchSupported;
 }
 
-export function colorForSeries(index: number, total?: number): string {
+export function colorForSeries(index: number, total?: number, isDark = false): string {
+  // Small sets need distinct hues with sufficient contrast against the plot.
+  if (total && total <= 4) {
+    const colors = isDark
+      ? ["#53adff", "#ffac54", "#be97ff", "#34d4bf"]
+      : ["#006bdd", "#c36207", "#8350d0", "#038472"];
+    return colors[index % colors.length];
+  }
   // 没有总数时（防御性调用）退回精选板。
   if (typeof total !== "number" || total <= 0) {
     return CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length];
@@ -98,7 +105,7 @@ export function colorForSeries(index: number, total?: number): string {
 export function getAxisColors(isDark: boolean): { grid: string; text: string } {
   return {
     grid: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
-    text: isDark ? "#86868b" : "#6e6e73",
+    text: isDark ? "#adadba" : "#5f626c",
   };
 }
 

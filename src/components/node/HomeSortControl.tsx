@@ -39,6 +39,8 @@ export function HomeSortControl({ state }: { state: HomeSortControlState }) {
   const select = (next: HomeSortField) => {
     if (next === field) toggleDirection();
     else setField(next);
+    setOpen(false);
+    triggerRef.current?.focus();
   };
 
   return (

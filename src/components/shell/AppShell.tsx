@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Lock, WifiOff, RotateCw, ArrowRight } from "lucide-react";
+import { Lock, WifiOff, RotateCw, ArrowRight, Activity } from "lucide-react";
 import { safeLazy } from "@/utils/safeLazy";
 import { RealtimeSessionPrompt } from "./RealtimeSessionPrompt";
 import { SiteThemeSyncNotice } from "./SiteThemeSyncNotice";
@@ -187,7 +187,7 @@ export function AppShell() {
       )}
       {/* Apple LocalNav 磨砂吸顶导航栏 */}
       <header className="mao-top-nav-bar">
-        <div className="mx-auto flex h-12 sm:h-13 w-full max-w-430 items-center justify-between px-3 sm:px-5 md:px-6 lg:px-8">
+        <div className="navigation-content">
           {/* 图标 + 站点名整块是回首页的链接：任何页面都能点，首页内再点则滚回顶部 */}
           <Link
             to="/"
@@ -199,7 +199,7 @@ export function AppShell() {
               {siteName}
             </span>
           </Link>
-          <div className="flex items-center gap-2 min-w-8" />
+          <div id="navigation-tools" />
         </div>
       </header>
       <main className="app-main flex flex-1 flex-col px-3 pb-8 pt-6 sm:px-5 md:px-6 lg:px-8">
@@ -233,7 +233,7 @@ export function AppShell() {
 /**
  * 页头站点图标：和浏览器标签页同一个图标 —— 后端把后台「外观设置」里的站点图标写进页面的
  * `<link rel="icon">`（见后端 injectFavicon），这里直接读它。没配图标时那条链接指向后端默认的
- * /favicon.ico，同样是站点自己的图标。读不到或图片加载失败才退回 SAO 的螺旋图形。
+ * /favicon.ico，同样是站点自己的图标。没有自定义图标时使用本主题的脉冲图形。
  */
 function readSiteIconHref(): string | null {
   if (typeof document === "undefined") return null;
@@ -245,7 +245,7 @@ function readSiteIconHref(): string | null {
 function SiteLogo() {
   const [src] = useState(readSiteIconHref);
   const [failed, setFailed] = useState(false);
-  if (src && !failed) {
+  if (src && !failed && src !== window.location.origin + "/favicon.ico") {
     return (
       <img
         src={src}
@@ -257,25 +257,7 @@ function SiteLogo() {
       />
     );
   }
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-(--text-primary)"
-      aria-hidden
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-      <path d="M16.924 11.132a5 5 0 1 0 -4.056 5.792" />
-      <path d="M3 12a9 9 0 1 0 9 -9" />
-    </svg>
-  );
+  return <span className="monitor-mark"><Activity size={21} strokeWidth={2.5} aria-hidden /></span>;
 }
 
 function AccessError({ onRetry }: { onRetry: () => void }) {

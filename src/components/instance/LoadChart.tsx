@@ -656,7 +656,7 @@ export function LoadChart({
 
   if (isLoading) {
     return (
-      <InstancePanel title={t("负载图表")} controls={controls}>
+      <InstancePanel title={t("系统负载")} controls={controls}>
         <InstanceChartLoadingBody />
       </InstancePanel>
     );
@@ -664,7 +664,7 @@ export function LoadChart({
 
   if (isError && !points.length) {
     return (
-      <InstancePanel title={t("负载图表")} controls={controls}>
+      <InstancePanel title={t("系统负载")} controls={controls}>
         <div className="instance-empty">
           <span>{t("负载历史加载失败")}</span>
           <button
@@ -683,7 +683,7 @@ export function LoadChart({
 
   if (!points.length) {
     return (
-      <InstancePanel title={t("负载图表")} controls={controls}>
+      <InstancePanel title={t("系统负载")} controls={controls}>
         <div className="instance-empty">{t("暂无负载历史数据")}</div>
       </InstancePanel>
     );
@@ -691,7 +691,7 @@ export function LoadChart({
 
   return (
     <InstancePanel
-      title={t("负载图表")}
+      title={t("系统负载")}
       controls={controls}
       aside={
         <div className="instance-chart-headmeta">

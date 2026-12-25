@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { CalendarClock, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageBack } from "@/components/shell/PageBack";
@@ -23,7 +23,7 @@ import {
 } from "@/utils/cost";
 import { formatBillingCycle } from "@/utils/billing";
 import { getDisplayRegionCode } from "@/utils/geo";
-import { getExpireDaysRemaining, LONG_TERM_EXPIRE_DAYS } from "@/utils/format";
+import { formatExpiryDate, getExpireDaysRemaining, LONG_TERM_EXPIRE_DAYS, resolveExpireTimestamp } from "@/utils/format";
 import {
   getRenewalReminders,
 } from "@/utils/renewalReminder";
@@ -84,10 +84,8 @@ function sortValue(detail: AssetDetail, field: AssetsSortField): number {
       return detail.premiumCny;
     case "premiumMonthly":
       return detail.premiumMonthlyCny;
-    case "expiry": {
-      const days = getExpireDaysRemaining(detail.expiredAt);
-      return days == null ? Number.POSITIVE_INFINITY : days;
-    }
+    case "expiry":
+      return resolveExpireTimestamp(detail.expiredAt) ?? Number.POSITIVE_INFINITY;
     default:
       return detail.weight;
   }
@@ -95,11 +93,21 @@ function sortValue(detail: AssetDetail, field: AssetsSortField): number {
 
 function formatCostExpiry(expiredAt: string) {
   const days = getExpireDaysRemaining(expiredAt);
-  if (days == null) return t("到期未知");
+  if (days == null) return t("无固定到期日");
   if (days > LONG_TERM_EXPIRE_DAYS) return t("长期");
   if (days < 0) return t("已过期");
   if (days === 0) return t("今日到期");
   return t("{n} 天后到期", { n: days });
+}
+
+function AssetExpiry({ value }: { value: string }) {
+  const date = formatExpiryDate(value);
+  return (
+    <span className="asset-expiry">
+      {date && <time dateTime={date}>{date}</time>}
+      <span>{formatCostExpiry(value)}</span>
+    </span>
+  );
 }
 
 function premiumTone(value: number) {
@@ -134,7 +142,8 @@ function HeroMoney({ value }: { value: number | null }) {
 export function Assets() {
   const lang = useLang();
   const queryClient = useQueryClient();
-  const [sortField, setSortField] = useState<AssetsSortField>("weight");
+  const [search] = useSearchParams();
+  const [sortField, setSortField] = useState<AssetsSortField>(search.get("sort") === "expiry" ? "expiry" : "weight");
   const [sortDirection, setSortDirection] = useState<AssetsSortDirection>("asc");
   const isMobileLayout = useMediaQuery(ASSETS_MOBILE_QUERY);
   const now = useHourlyClock();
@@ -181,7 +190,11 @@ export function Assets() {
       key: sortValue(detail, sortField),
     }));
     rows.sort((a, b) => {
-      if (a.detail.counted !== b.detail.counted) return a.detail.counted ? -1 : 1;
+      if (sortField === "expiry") {
+        if (Number.isFinite(a.key) !== Number.isFinite(b.key)) return Number.isFinite(a.key) ? -1 : 1;
+      } else if (a.detail.counted !== b.detail.counted) {
+        return a.detail.counted ? -1 : 1;
+      }
       return (
         (a.key - b.key) * direction || a.detail.name.localeCompare(b.detail.name, "zh-CN")
       );
@@ -314,11 +327,11 @@ export function Assets() {
 
   return (
     <div className="assets-page instance-page-enter flex flex-col gap-4 py-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="assets-navigation">
         <PageBack />
+        <h1>{t("资产")}</h1>
         <button
           type="button"
-          // 侧栏模式下左边的返回移到侧栏里，ml-auto 让刷新按钮仍靠右
           className={`cost-summary-action ml-auto${rateQuery.isFetching ? " is-spinning" : ""}`}
           onClick={() => {
             forceRateRefresh.current = true;
@@ -391,7 +404,7 @@ export function Assets() {
             )}
             <div className="assets-mobile-tools">
               <div className="cost-summary-sort-tabs" role="group" aria-label={t("排序字段")}>
-                {MOBILE_SORT_OPTIONS.map((option) => (
+                {MOBILE_SORT_OPTIONS.filter(({ field }) => hasPremium || field !== "premium").map((option) => (
                   <button
                     key={option.field}
                     type="button"
@@ -423,7 +436,7 @@ export function Assets() {
                 <table className="assets-table">
                   <thead>
                     <tr>
-                      {TABLE_COLUMNS.map((column) => (
+                      {TABLE_COLUMNS.filter(({ field }) => hasPremium || (field !== "premium" && field !== "premiumMonthly")).map((column) => (
                         <th
                           key={column.field}
                           data-numeric={column.numeric || undefined}
@@ -500,26 +513,30 @@ export function Assets() {
                         <td data-numeric data-strong>
                           {detail.counted ? formatCnyMoney(detail.remainingCny) : "—"}
                         </td>
-                        <td data-numeric>
-                          {detail.premiumCny !== 0 ? (
-                            <span style={{ color: premiumTone(detail.premiumCny) }}>
-                              {formatSignedCny(detail.premiumCny)}
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td data-numeric>
-                          {detail.premiumCny !== 0 && detail.amortMonths != null ? (
-                            <span
-                              title={t("摊销 {n} 个月（收购日 → 到期日；无到期按已持有）", { n: Math.round(detail.amortMonths) })}
-                            >
-                              {formatSignedCny(detail.premiumMonthlyCny)}/{t("月")}
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
+                        {hasPremium && (
+                          <>
+                            <td data-numeric>
+                              {detail.premiumCny !== 0 ? (
+                                <span style={{ color: premiumTone(detail.premiumCny) }}>
+                                  {formatSignedCny(detail.premiumCny)}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td data-numeric>
+                              {detail.premiumCny !== 0 && detail.amortMonths != null ? (
+                                <span
+                                  title={t("摊销 {n} 个月（收购日 → 到期日；无到期按已持有）", { n: Math.round(detail.amortMonths) })}
+                                >
+                                  {formatSignedCny(detail.premiumMonthlyCny)}/{t("月")}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          </>
+                        )}
                         <td data-numeric>
                           {reminder ? (
                             <span
@@ -527,11 +544,11 @@ export function Assets() {
                               data-tone={renewalTone}
                               title={renewalLabel}
                             >
-                              <span>{formatCostExpiry(detail.expiredAt)}</span>
+                              <AssetExpiry value={detail.expiredAt} />
                               <small>{renewalLabel}</small>
                             </span>
                           ) : (
-                            formatCostExpiry(detail.expiredAt)
+                            <AssetExpiry value={detail.expiredAt} />
                           )}
                         </td>
                         </tr>
@@ -616,7 +633,7 @@ export function Assets() {
                           className="cost-summary-expire-label"
                           data-tone={renewalTone}
                         >
-                          {formatCostExpiry(detail.expiredAt)}
+                          <AssetExpiry value={detail.expiredAt} />
                           {renewalLabel && <small>{renewalLabel}</small>}
                         </span>
                       </div>

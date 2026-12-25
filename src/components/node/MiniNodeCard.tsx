@@ -24,6 +24,7 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { MetricDetailTip, useMetricDetailTip } from "./MetricDetailTip";
 import { useBucketPointerPick } from "./touchBucketPick";
 import { useHealthBarSlots } from "./useHealthBarSlots";
+import { ProbeReadings } from "./MultiPingStatus";
 import { useNodeCardModel } from "@/hooks/useNodeCardModel";
 import { useOverriddenMetricColors } from "@/hooks/useMetricColors";
 import { HOMEPAGE_PING_BUCKET_COUNT } from "@/hooks/usePingOverview";
@@ -63,6 +64,7 @@ function MiniHeader({
         {node.name}
       </Link>
       <div className="mini-node-actions">
+        {node.online === false && <strong className="node-offline-label">{t("离线")}</strong>}
         {uptime && (
           <span className="mini-node-uptime-pill tabular" title={uptime.full}>
             {uptime.value}
@@ -500,6 +502,7 @@ export const MiniNodeCard = memo(function MiniNodeCard({
     node,
     ping,
     pingBuckets,
+    homepagePingLines,
     footerTags,
     renewalPrice,
     isPriceVisible,
@@ -537,15 +540,19 @@ export const MiniNodeCard = memo(function MiniNodeCard({
       </div>
       <MiniVitals node={node} loadFraction={loadFraction} />
       <MiniFlow node={node} upRate={upRate} downRate={downRate} isOffline={isOffline} />
-      <MiniHealth
-        ping={ping}
-        pingBuckets={pingBuckets}
-        latencyColor={latencyColor}
-        lossColor={lossColor}
-        hasRealHomepagePingBinding={hasRealHomepagePingBinding}
-        pingLoading={pingLoading}
-        pingError={pingError}
-      />
+      {homepagePingLines.length > 0 ? (
+        <ProbeReadings uuid={uuid} lines={homepagePingLines} live={node.online ? node.ping : undefined} />
+      ) : (
+        <MiniHealth
+          ping={ping}
+          pingBuckets={pingBuckets}
+          latencyColor={latencyColor}
+          lossColor={lossColor}
+          hasRealHomepagePingBinding={hasRealHomepagePingBinding}
+          pingLoading={pingLoading}
+          pingError={pingError}
+        />
+      )}
     </article>
   );
 });

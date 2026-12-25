@@ -8,7 +8,7 @@
 .node-list {
   position: relative;
   display: flex;
-  min-width: 1120px;
+  min-width: 69rem;
   flex-direction: column;
   gap: 0;
   overflow: hidden;
@@ -20,18 +20,16 @@
 .node-list-row {
   display: grid;
   grid-template-columns:
-    minmax(196px, 2.4fr)
-    minmax(116px, 1.1fr)
-    minmax(82px, 1fr)
-    minmax(82px, 1fr)
-    minmax(82px, 1fr)
-    minmax(72px, 0.78fr)
-    minmax(94px, 1fr)
-    minmax(110px, 1.15fr)
-    minmax(82px, 0.9fr)
-    minmax(102px, 1fr);
+    minmax(9.5rem, 1.8fr)
+    minmax(6.5rem, 1fr)
+    repeat(3, minmax(4rem, .82fr))
+    minmax(3.5rem, .6fr)
+    minmax(5rem, .9fr)
+    minmax(7rem, 1.3fr)
+    minmax(12.5rem, 2.25fr)
+    minmax(5rem, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: .625rem;
   min-height: 56px;
   padding: 10px 14px;
   border: 0;
@@ -349,47 +347,11 @@
 }
 
 /* ── 响应式收窄:桌面变窄时按优先级隐藏 网络 → 负载,并同步收缩列模板(否则空轨道错位)。 ── */
-@media (max-width: 1180px) {
-  .node-list {
-    min-width: 1020px;
-  }
-
+@media (max-width: 74rem) {
+  .node-list { min-width: 58rem; }
   .node-list-row {
-    grid-template-columns:
-      minmax(190px, 2.4fr)
-      minmax(116px, 1.1fr)
-      minmax(82px, 1fr)
-      minmax(82px, 1fr)
-      minmax(82px, 1fr)
-      minmax(72px, 0.78fr)
-      minmax(94px, 1fr)
-      minmax(110px, 1.15fr)
-      minmax(102px, 1fr);
+    grid-template-columns: minmax(9.5rem, 1.8fr) repeat(3, minmax(4rem, .8fr))
+      minmax(5rem, .9fr) minmax(7rem, 1.3fr) minmax(12.5rem, 2.25fr) minmax(5rem, 1fr);
   }
-
-  .col-net {
-    display: none;
-  }
-}
-
-@media (max-width: 1000px) {
-  .node-list {
-    min-width: 900px;
-  }
-
-  .node-list-row {
-    grid-template-columns:
-      minmax(184px, 2.4fr)
-      minmax(110px, 1.1fr)
-      minmax(80px, 1fr)
-      minmax(80px, 1fr)
-      minmax(80px, 1fr)
-      minmax(94px, 1fr)
-      minmax(108px, 1.15fr)
-      minmax(100px, 1fr);
-  }
-
-  .col-load {
-    display: none;
-  }
+  .node-list-row :is(.col-os, .col-load) { display: none; }
 }

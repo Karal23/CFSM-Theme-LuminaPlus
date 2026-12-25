@@ -1,7 +1,8 @@
 import { startTransition, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { CARRIER_TASKS } from "@/services/cfsm/mappers";
 import "uplot/dist/uPlot.min.css";
-import { InstanceDetails } from "@/components/instance/InstanceDetails";
+import { InstanceDetails, InstanceHeading } from "@/components/instance/InstanceDetails";
 import { PingChart } from "@/components/instance/PingChart";
 import { LoadChart } from "@/components/instance/LoadChart";
 import { RangeSelector } from "@/components/instance/RangeSelector";
@@ -28,6 +29,8 @@ const MAX_HISTORY_HOURS = 168;
 export function Instance() {
   const lang = useLang();
   const { uuid } = useParams<{ uuid: string }>();
+  const { state } = useLocation();
+  const initialTaskId = CARRIER_TASKS.find(task => task.key === state?.probe)?.id;
   const { data: me } = useAuth();
   const themeSettings = useThemeSettings();
   const meta = useNodeMeta(uuid ?? "");
@@ -106,13 +109,24 @@ export function Instance() {
   }
 
   return (
-    <div className="instance-page-enter flex flex-col gap-5 py-2">
-      {/* 详情页用不上首页卡片的视图切换、隐藏价格两个按钮 */}
-      <PageBack homeActions={false} />
-      <InstanceDetails uuid={uuid} />
-      {/* 负载在上、Ping 在下，同一页直接看，不再分标签切换。各自的时间段选择条放在各自面板的标题区中间，
-          两张图的档位互不影响。 */}
+    <div className="instance-page-enter server-details">
+      <InstanceHeading uuid={uuid} />
       <div className="instance-chart-stack">
+        {showPingChart && (
+          <PingChart
+            uuid={uuid}
+            initialTaskId={initialTaskId}
+            hours={pingHours}
+            controls={
+              <RangeSelector
+                label={t("Ping 图表时间段")}
+                ranges={pingRanges}
+                value={pingHours}
+                onChange={(value) => startTransition(() => setPingHours(value))}
+              />
+            }
+          />
+        )}
         <LoadChart
           uuid={uuid}
           hours={loadHours}
@@ -125,21 +139,8 @@ export function Instance() {
             />
           }
         />
-        {showPingChart && (
-          <PingChart
-            uuid={uuid}
-            hours={pingHours}
-            controls={
-              <RangeSelector
-                label={t("Ping 图表时间段")}
-                ranges={pingRanges}
-                value={pingHours}
-                onChange={(value) => startTransition(() => setPingHours(value))}
-              />
-            }
-          />
-        )}
       </div>
+      <InstanceDetails uuid={uuid} />
     </div>
   );
 }

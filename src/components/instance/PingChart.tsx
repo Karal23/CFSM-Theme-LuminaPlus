@@ -3,8 +3,10 @@ import UplotReact from "uplot-react";
 import uPlot from "uplot";
 import { Eye, RefreshCw } from "lucide-react";
 import { usePingRecords } from "@/hooks/useRecords";
+import { useNodeMetrics } from "@/hooks/useNode";
+import { CARRIER_LOSS_KEYS } from "@/types/cfsm";
 import { useCarrierNames } from "@/hooks/usePublicConfig";
-import { carrierTaskName } from "@/services/cfsm/mappers";
+import { CARRIER_TASK_BY_ID, carrierTaskName } from "@/services/cfsm/mappers";
 import { InstancePanel, InstanceChartLoadingBody } from "./InstancePanel";
 import {
   buildChartTooltipHooks,
@@ -30,7 +32,7 @@ import {
   insertMetricGapSentinels,
   smoothByCount,
 } from "./chartData";
-import { resolveCustomLatencyColor, resolveCustomLossColor } from "@/utils/metricTone";
+import { metricTextColor, resolveLatencyValueColor, resolveLossValueColor } from "@/utils/metricTone";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { trimFixed } from "@/utils/format";
 import { historyChartRangeSeconds } from "@/utils/historyRange";
@@ -136,11 +138,13 @@ export function resolvePingLossAxisRange(maxLoss: number): [number, number] {
 
 export function PingChart({
   uuid,
+  initialTaskId,
   hours,
   active = true,
   controls,
 }: {
   uuid: string;
+  initialTaskId?: number;
   hours: number;
   active?: boolean;
   /** 放在面板标题区中间的时间段选择条（由详情页传进来）；加载中、出错、没数据时也照样显示。 */
@@ -158,7 +162,8 @@ export function PingChart({
   const pingStats = data?.stats ?? EMPTY_PING_STATS;
   const { resolvedAppearance } = usePreferences();
   // 线路按钮上的延迟 / 丢包数字按主题设置里的「延迟光柱」「丢包光柱」门槛上色，和首页卡片同一套颜色。
-  const { pingLatencyThresholds, pingLatencyColors, pingLossThresholds, pingLossColors } =
+  const metrics = useNodeMetrics(uuid);
+  const { pingLatencyThresholds, pingLatencyColors, pingLossThresholds, pingLossColors, pingLatencyColorMode, pingLatencySmartCeiling } =
     useThemeSettings();
   const { w, h, ref: chartSizeRef } = useResponsiveChartSize("wide");
   /**
@@ -209,8 +214,8 @@ export function PingChart({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 里面的文案按界面语言生成，切语言要重算
   }, [tasks, lang]);
   const taskColors = useMemo(
-    () => new Map(tasks.map((task, index) => [task.id, colorForSeries(index, tasks.length)] as const)),
-    [tasks],
+    () => new Map(tasks.map((task, index) => [task.id, colorForSeries(index, tasks.length, isDark)] as const)),
+    [tasks, isDark],
   );
   const taskKeySet = useMemo(() => new Set(tasks.map((task) => String(task.id))), [tasks]);
   const taskKeys = useMemo(() => tasks.map((task) => String(task.id)), [tasks]);
@@ -235,11 +240,13 @@ export function PingChart({
   );
 
   useEffect(() => {
-    setSelectedTasks(EMPTY_TASK_IDS);
-  }, [uuid]);
+    setSelectedTasks(initialTaskId == null ? EMPTY_TASK_IDS : new Set([initialTaskId]));
+  }, [uuid, initialTaskId]);
 
   // 线路表变了（站长删了某条线路）：丢掉已不存在的选中项，全丢光就回到全部显示。
   useEffect(() => {
+    // Keep an alert's selected route until this server's history has arrived.
+    if (isPlaceholderData || !tasks.length) return;
     setSelectedTasks((prev) => {
       if (prev.size === 0) return prev;
       const validTaskIds = new Set(tasks.map((task) => task.id));
@@ -247,7 +254,7 @@ export function PingChart({
       if (next.size === prev.size) return prev;
       return next.size === 0 ? EMPTY_TASK_IDS : next;
     });
-  }, [tasks]);
+  }, [isPlaceholderData, tasks]);
 
   // 只依赖 data:切换削峰等开关时不重跑解析/排序。
   const sortedRecords = useMemo(
@@ -468,7 +475,7 @@ export function PingChart({
         ...tasks.map((task, index) => ({
           label: taskLabels.get(task.id) ?? t("任务 #{id}", { id: task.id }),
           stroke: taskColors.get(task.id) ?? colorForSeries(index, tasks.length),
-          width: 1.75,
+          width: 2,
           // 使用 uPlot 原生单调三次样条（与负载图、首页曲线统一），消除生硬三角锯齿且不冲过极值。
           paths: SPLINE_PATHS,
           // 断点如实画出来（掉线、超时看得见）；后端有行、只是那行没带 Ping 的空缺按「没测」跨过去
@@ -590,7 +597,7 @@ export function PingChart({
 
   if (isLoading) {
     return (
-      <InstancePanel title={t("Ping 图表")} controls={controls}>
+      <InstancePanel title={t("线路延迟")} controls={controls}>
         <InstanceChartLoadingBody />
       </InstancePanel>
     );
@@ -598,7 +605,7 @@ export function PingChart({
 
   if (isError && !data?.records.length) {
     return (
-      <InstancePanel title={t("Ping 图表")} controls={controls}>
+      <InstancePanel title={t("线路延迟")} controls={controls}>
         <div className="instance-empty">
           <span>{t("延迟历史加载失败")}</span>
           <button
@@ -617,7 +624,7 @@ export function PingChart({
 
   if (!data?.records.length) {
     return (
-      <InstancePanel title={t("Ping 图表")} controls={controls}>
+      <InstancePanel title={t("线路延迟")} controls={controls}>
         <div className="instance-empty">{t("暂无延迟记录")}</div>
       </InstancePanel>
     );
@@ -625,7 +632,7 @@ export function PingChart({
 
   return (
     <InstancePanel
-      title={t("Ping 图表")}
+      title={t("线路延迟")}
       controls={controls}
       // 换档后新数据回来之前显示的是上一档的图（见 keepPreviousRangeData），压暗一点表示正在换。
       className={isPlaceholderData ? "instance-chart-panel is-switching" : "instance-chart-panel"}
@@ -672,6 +679,10 @@ export function PingChart({
       <div className="instance-ping-tasks">
         {taskStats.map((task) => {
           const visible = !hiddenTasks.has(task.id);
+          const key = CARRIER_TASK_BY_ID.get(task.id)?.key;
+          const live = metrics?.online && key ? metrics.ping[key] : null;
+          const timeout = live != null && (live < 0 || (key && metrics?.ping[CARRIER_LOSS_KEYS[key]] === 100));
+          const current = live == null ? "—" : timeout ? t("超时") : `${Math.round(live)} ms`;
           return (
             <button
               key={task.id}
@@ -684,7 +695,7 @@ export function PingChart({
               title={[
                 taskLabels.get(task.id) ?? t("任务 #{id}", { id: task.id }),
                 t("当前 {latest} | 均值 {avg} | 丢包 {loss}%", {
-                  latest: task.latest != null ? `${task.latest.toFixed(1)} ms` : "—",
+                  latest: current,
                   avg: task.avg != null ? `${task.avg.toFixed(1)} ms` : "—",
                   loss: task.loss.toFixed(1),
                 }),
@@ -705,24 +716,20 @@ export function PingChart({
                     : t("点击叠加显示这条线路"),
               ].join("\n")}
             >
-              <span className="instance-ping-task-dot" style={{ background: task.color }} aria-hidden />
-              <span className="instance-ping-task-name">{taskLabels.get(task.id) ?? t("任务 #{id}", { id: task.id })}</span>
-              <span
-                className="instance-ping-task-primary"
-                style={{
-                  color:
-                    task.latest != null
-                      ? resolveCustomLatencyColor(task.latest, pingLatencyThresholds, pingLatencyColors)
-                      : "var(--text-tertiary)",
-                }}
-              >
-                {task.latest != null ? `${task.latest.toFixed(1)} ms` : "—"}
+              <span className="instance-ping-task-name">
+                <span className="instance-ping-task-dot" style={{ background: task.color }} aria-hidden />
+                {taskLabels.get(task.id) ?? t("任务 #{id}", { id: task.id })}
               </span>
-              <span
-                className="instance-ping-task-loss"
-                style={{ color: resolveCustomLossColor(task.loss, pingLossThresholds, pingLossColors) }}
-              >
-                {task.loss.toFixed(1)}%
+              <span className="instance-ping-task-primary"
+                style={{ color: timeout ? "var(--critical)" : metricTextColor(resolveLatencyValueColor(
+                  live, pingLatencyThresholds, pingLatencyColors, task.p50,
+                  { colorMode: pingLatencyColorMode, smartCeilingMs: pingLatencySmartCeiling },
+                )) }}>
+                <span className="sr-only">{t("当前延迟")}</span>{current}
+              </span>
+              <span className="instance-ping-task-loss"
+                style={{ color: task.loss > 0 ? metricTextColor(resolveLossValueColor(task.loss, pingLossThresholds, pingLossColors)) : "var(--text-secondary)" }}>
+                {t("平均丢包 {loss}", { loss: `${task.loss.toFixed(1)}%` })}
               </span>
             </button>
           );
