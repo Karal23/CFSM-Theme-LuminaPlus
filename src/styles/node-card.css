@@ -710,7 +710,7 @@
 }
 
 .multi-ping-status.is-line.is-compact .multi-ping-line-row {
-  grid-template-columns: 6px minmax(2.2em, 3.6em) 3.8em minmax(36px, 1fr) auto;
+  grid-template-columns: 6px minmax(2.2em, 4.6em) 3.8em minmax(36px, 1fr) auto;
   gap: 6px;
   padding: 2px 0;
 }
@@ -737,11 +737,11 @@
   font-size: 11px;
 }
 
-/* 手机：线路名、延迟两列和间距收窄，把位置让给曲线（大卡在 360px 宽时曲线原来只剩 48px） */
+/* 手机保留线路名的宽度，窄屏上允许曲线缩短。 */
 @media (max-width: 520px) {
   .multi-ping-line-row,
   .multi-ping-status.is-line.is-compact .multi-ping-line-row {
-    grid-template-columns: 6px minmax(2.2em, 3.4em) 3.3em minmax(56px, 1fr) auto;
+    grid-template-columns: 6px minmax(2.2em, 4.6em) 3.3em minmax(36px, 1fr) auto;
     gap: 6px;
   }
 
