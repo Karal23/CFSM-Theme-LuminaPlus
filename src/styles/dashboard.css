@@ -49,15 +49,12 @@ html { scroll-padding-block-start: calc(var(--toolbar-height) + env(safe-area-in
   white-space: nowrap;
 }
 .monitor-mark {
-  display: grid;
-  place-items: center;
   width: 2rem;
   height: 2rem;
   flex: none;
-  border-radius: 29%;
-  background: linear-gradient(158deg, #52c8ff -8%, #1186ff 48%, #1851ec);
-  color: white;
-  box-shadow: inset 0 1px 1px #ffffff75, inset 0 -1px 2px #062b9226, 0 2px 5px #0d6aea1f;
+  object-fit: contain;
+  border-radius: 25%;
+  box-shadow: 0 2px 5px #0d6aea1f;
 }
 #navigation-tools .floating-controls { position: static; }
 #navigation-tools .floating-controls-bar {
@@ -605,7 +602,6 @@ html { scroll-padding-block-start: calc(var(--toolbar-height) + env(safe-area-in
   .mao-nav-title { font-size: .9375rem; }
   .navigation-content { gap: .375rem; }
   .monitor-mark { width: 1.5rem; height: 1.5rem; }
-  .monitor-mark svg { width: 1.125rem; }
   .fleet-issue { font-size: .75rem; gap: .25rem; }
   .fleet-readings .fleet-disclosure { display: none; }
   :root { --space: .75rem; }

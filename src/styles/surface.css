@@ -1735,6 +1735,8 @@
 
 .instance-panel-subhead {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
@@ -1869,7 +1871,8 @@
 
 .instance-overview-multi {
   display: inline-flex;
-  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
@@ -1901,6 +1904,10 @@
 
 .instance-series-stats {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+  text-align: right;
   flex-direction: column;
   gap: 4px;
   align-items: flex-end;
@@ -2129,9 +2136,9 @@
 
 .instance-chart-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   min-height: 38px;
   margin-bottom: 6px;
 }
@@ -2396,20 +2403,13 @@
   }
 
   .instance-chart-card-head {
-    flex-direction: column;
-    gap: 8px;
+    gap: 6px 8px;
     min-height: 0;
     margin-bottom: 10px;
   }
 
   .instance-series-stats {
-    width: 100%;
-    align-items: flex-start;
     gap: 3px;
-  }
-
-  .instance-overview-multi {
-    justify-content: flex-start;
   }
 
   .instance-uplot-wrap.is-large {

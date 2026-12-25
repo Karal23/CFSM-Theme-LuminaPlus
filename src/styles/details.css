@@ -233,8 +233,6 @@
   .server-details .instance-panel-header { gap: .625rem; margin-bottom: .75rem; }
   .server-details .instance-chart-headmeta { flex-wrap: wrap; gap: 0 .5rem; }
   .server-details .instance-segmented button { font-size: .8125rem; flex: 1 0 auto; padding-inline: .5rem; min-height: 2.5rem; }
-  .server-details .instance-chart-card-head { flex-direction: row; gap: .45rem; justify-content: space-between; }
-  .server-details .instance-series-stats { align-items: flex-end; text-align: right; }
   .server-details .instance-panel-aside, .server-details .instance-chart-headmeta { width: 100%; }
   .server-details .instance-toggle-button { padding-inline: .125rem; }
   .server-details .instance-chart-headmeta > button:last-child { margin-left: auto; }

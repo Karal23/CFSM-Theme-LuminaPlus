@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Lock, WifiOff, RotateCw, ArrowRight, Activity } from "lucide-react";
+import { Lock, WifiOff, RotateCw, ArrowRight } from "lucide-react";
+import monitorIcon from "@/assets/server-monitor.svg";
 import { safeLazy } from "@/utils/safeLazy";
 import { RealtimeSessionPrompt } from "./RealtimeSessionPrompt";
 import { SiteThemeSyncNotice } from "./SiteThemeSyncNotice";
@@ -230,34 +231,23 @@ export function AppShell() {
   );
 }
 
-/**
- * 页头站点图标：和浏览器标签页同一个图标 —— 后端把后台「外观设置」里的站点图标写进页面的
- * `<link rel="icon">`（见后端 injectFavicon），这里直接读它。没配图标时那条链接指向后端默认的
- * /favicon.ico，同样是站点自己的图标。没有自定义图标时使用本主题的脉冲图形。
- */
-function readSiteIconHref(): string | null {
-  if (typeof document === "undefined") return null;
-  const link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
-  const href = link?.getAttribute("href")?.trim();
-  return href ? link!.href : null;
-}
-
+// 后端会把自定义站点图标写入标签页图标，页头跟随它，加载失败时用主题图标。
 function SiteLogo() {
-  const [src] = useState(readSiteIconHref);
-  const [failed, setFailed] = useState(false);
-  if (src && !failed && src !== window.location.origin + "/favicon.ico") {
-    return (
-      <img
-        src={src}
-        alt=""
-        width={22}
-        height={22}
-        className="size-[22px] shrink-0 rounded-[6px] object-contain"
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return <span className="monitor-mark"><Activity size={21} strokeWidth={2.5} aria-hidden /></span>;
+  const [src, setSrc] = useState(() =>
+    typeof document === "undefined"
+      ? monitorIcon
+      : document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href || monitorIcon,
+  );
+  return (
+    <img
+      className="monitor-mark"
+      src={src}
+      alt=""
+      width={32}
+      height={32}
+      onError={() => setSrc(monitorIcon)}
+    />
+  );
 }
 
 function AccessError({ onRetry }: { onRetry: () => void }) {
