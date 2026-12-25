@@ -25,6 +25,16 @@ describe("buildSiteThemeOptions", () => {
     ).toBe("light");
   });
 
+  it("preserves per-node carrier labels when saving other settings", () => {
+    const nodeCarrierNames = { "node-a": { node_1: "Backup" } };
+    const snapshot = buildSiteThemeOptions({
+      ...base,
+      siteSettings: { nodeCarrierNames },
+      localSettings: { desktopNodeViewMode: "compact" },
+    });
+    expect(snapshot.nodeCarrierNames).toEqual(nodeCarrierNames);
+  });
+
   it("carries the line switches made on cards", () => {
     const snapshot = buildSiteThemeOptions({
       ...base,

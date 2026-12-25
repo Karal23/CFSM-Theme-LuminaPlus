@@ -344,7 +344,7 @@ export function useNodePingOverviewLines(
 ): HomepagePingLine[] {
   const samples = usePingSamples(uuid, enabled);
   const taskIds = useNodeMultiPingTaskIds(uuid);
-  const carrierNames = useCarrierNames();
+  const carrierNames = useCarrierNames(uuid);
   const lang = useLang();
   return useMemo(
     () =>

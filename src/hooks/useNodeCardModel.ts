@@ -131,7 +131,7 @@ export function useNodeCardModel(
   // 后端下发 latency_window.hours 时用它定柱子跨度；缺席就传 undefined，回退到
   // buildPingBuckets 的「从数据自推跨度」。四种视图都走这里，口径统一。
   const latencyWindowMs = useLatencyWindowMs();
-  const carrierNames = useCarrierNames();
+  const carrierNames = useCarrierNames(uuid);
   const pingBuckets = usePingBuckets(
     ping,
     pingBucketCount,

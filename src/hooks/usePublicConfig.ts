@@ -1,7 +1,8 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getPublic } from "@/services/api";
 import { readBootConfig } from "@/services/bootCache";
-import { DEFAULT_CARRIER_NAMES } from "@/services/cfsm/mappers";
+import { DEFAULT_CARRIER_NAMES, resolveCarrierNames } from "@/services/cfsm/mappers";
 import type { CarrierNames, PublicConfig } from "@/types/cfsm";
 
 export function usePublicConfig() {
@@ -44,7 +45,15 @@ export function useLatencyWindowMs(): number | undefined {
  * useMemo 依赖和缓存键。config 还没到时同样先给默认名，到了之后订阅这个 query 的组件
  * 会重渲染，名字自己换过去。
  */
-export function useCarrierNames(): CarrierNames {
+export function useCarrierNames(uuid?: string): CarrierNames {
   const { data } = usePublicConfig();
-  return data?.carrierNames ?? DEFAULT_CARRIER_NAMES;
+  const names = data?.carrierNames ?? DEFAULT_CARRIER_NAMES;
+  const labels = data?.theme_settings?.nodeCarrierNames as
+    | Record<string, Partial<CarrierNames>>
+    | undefined;
+  const local = uuid ? labels?.[uuid] : undefined;
+  return useMemo(
+    () => (local ? resolveCarrierNames({ ...names, ...local }) : names),
+    [names, local],
+  );
 }
